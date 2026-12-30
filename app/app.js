@@ -880,8 +880,8 @@ $('newer').onclick = () => updateSheet();
 const updateDo = async (b) => { up = await api('update', b); };
 function swapping(t) { $('swap')?.remove(); document.body.append(el('div', { id: 'swap', role: 'status' }, el('b', {}, t), el('span', {}, 'This usually takes less than a minute. The page comes back by itself.'))); }
 async function changeVersion(b) {
-  const draft = $('text').value; await updateDo(b); try { sessionStorage.updating = JSON.stringify({ from: runs, draft }); } catch {}
-  swapping(b.do === 'back' ? 'Going back to ' + up.before : 'Updating Vanta');
+  const draft = $('text').value; await updateDo(b); try { sessionStorage.updating = JSON.stringify({ from: runs, draft, back: b.do === 'back' }); } catch {}
+  swapping(b.do === 'back' ? 'Going back to the version before' : 'Updating Vanta');
 }
 /** The PC says which version it is each time this page connects. After a change this page is from the old one, so it loads again. */
 function sameVersion(v) {
@@ -889,20 +889,20 @@ function sameVersion(v) {
   if (v !== runs) { if (was || !$('text').value.trim() && !S.photos.length && !S.pastes.length) return location.reload(); return toast('Vanta was updated. Load this page again when you’re ready.', { name: 'Load it', go: () => location.reload() }); }
   if (!was) return lookUpdate();
   try { delete sessionStorage.updating; } catch {} $('swap')?.remove(); if (was.draft && !$('text').value) { $('text').value = was.draft; size(); frame_state(); }
-  lookUpdate().then(() => toast(v === was.from ? 'The update didn’t work, so Vanta went back to ' + v + '. Your chats and settings are fine.' : 'Vanta is now ' + v + '.'));
+  lookUpdate().then(() => toast(v === was.from ? 'The update didn’t work, so Vanta went back to the version before. Your chats and settings are fine.' : was.back ? 'Vanta is back to the version before.' : 'Vanta is updated.'));
 }
 function updateSheet() {
   const n = up?.next; if (!n) return; const bad = up.last && !up.last.ok && up.last.to === n.version, link = up.page && el('a', { href: up.page, target: '_blank', rel: 'noreferrer' }, 'Vanta’s page');
   const go = el('button.main', {}, bad ? 'Try again' : 'Update'); go.onclick = async () => { go.disabled = true; go.textContent = 'Downloading'; try { await changeVersion({ do: 'go', version: n.version }); } catch (e) { toast(e.message); go.disabled = false; go.textContent = 'Update'; } };
   const later = el('button.q', { onclick: () => { if (up.here) updateDo({ do: 'skip', version: n.version }).catch(() => {}); page('talk'); } }, up.here ? 'Skip this version' : 'Close');
-  sheet('Update Vanta', el('p.lead', {}, `Vanta ${n.version} is ready. You have ${up.version}.`), n.notes.length && el('ul.news', {}, ...n.notes.map((t) => el('li', {}, t))),
-    bad && el('p.lead', {}, 'Last time it didn’t work, so Vanta went back to ' + up.version + '. ' + (up.last.why || '')),
-    el('p.lead', {}, ...(n.byHand ? ['This one also changes the bigger parts, so it needs the installer. Download it from ', link || 'Vanta’s page', ', and pick the same folder. Your chats, settings and model stay.'] : !up.here ? ['To install it, open Vanta on the PC itself.'] : [`It downloads ${n.size > 1e6 ? (n.size / 1e6).toFixed(1) + ' MB' : Math.ceil(n.size / 1e3) + ' KB'} and starts Vanta again. Your chats, settings and model stay. If it doesn’t work, Vanta goes back to ${up.version} by itself.`])),
+  sheet('Update Vanta', el('p.lead', {}, 'A new version of Vanta is ready.'), n.notes.length && el('ul.news', {}, ...n.notes.map((t) => el('li', {}, t))),
+    bad && el('p.lead', {}, 'Last time it didn’t work, so Vanta went back to the version before. ' + (up.last.why || '')),
+    el('p.lead', {}, ...(n.byHand ? ['This one also changes the bigger parts, so it needs the installer. Download it from ', link || 'Vanta’s page', ', and pick the same folder. Your chats, settings and model stay.'] : !up.here ? ['To install it, open Vanta on the PC itself.'] : [`It downloads ${n.size > 1e6 ? (n.size / 1e6).toFixed(1) + ' MB' : Math.ceil(n.size / 1e3) + ' KB'} and starts Vanta again. Your chats, settings and model stay. If it doesn’t work, Vanta goes back to the version you have now by itself.`])),
     el('div.go', {}, up.here && !n.byHand && go, later));
 }
 function updateLines(group, line, flip) {
   if (!up?.version) return []; const n = up.next, when = up.checked ? 'Looked ' + new Date(up.checked).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Not looked yet';
-  const look = el('button.q', {}, 'Look now'); look.onclick = doing(look, async () => { await updateDo({ do: 'check' }); toast(up.trouble || (up.next ? 'Vanta ' + up.next.version + ' is ready.' : 'You have the newest version.')); settings(); });
+  const look = el('button.q', {}, 'Look now'); look.onclick = doing(look, async () => { await updateDo({ do: 'check' }); toast(up.trouble || (up.next ? 'There’s an update.' : 'You have the newest version.')); settings(); });
   return [group('Updates', up.able ? null : 'This copy doesn’t update itself'), line('Vanta ' + up.version, n ? 'Vanta ' + n.version + ' is ready' : up.trouble || (up.checked ? 'The newest version. ' : '') + when, up.able && n ? el('button.q', { onclick: updateSheet }, 'See it') : up.able && up.here ? look : null),
     up.able ? flip('updates', 'Look for updates', 'Once a day your PC asks GitHub for the newest version. Nothing about you is sent, and nothing is installed until you say so') : null,
     up.able && up.before && up.here ? line('Go back to ' + up.before, 'If the new version gives you trouble', sureButton('Go back', () => changeVersion({ do: 'back' }))) : null].filter(Boolean);
