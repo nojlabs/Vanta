@@ -55,7 +55,7 @@ export default function (pi: any) {
 		const answer = (last?.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
 		if (!sent || sent.model !== model?.id || model.api !== "openai-completions" || !answer) return;
 		const mine = (small = new AbortController()), title = what.includes("name"), next = what.includes("next"), old = sent;
-		const ask = `Leave the conversation for a moment. Don't use any tools. Reply with only this JSON and nothing else: {${[title && '"title": "a name for this chat, 2 to 5 words"', next && '"next": ["three short messages the person might send next, in their own voice, under 10 words each"]'].filter(Boolean).join(", ")}}. Use the person's language.`;
+		const ask = `Leave the conversation for a moment. Don't use any tools. Reply with only this JSON and nothing else: {${[title && '"title": "the topic of this chat in 2 to 5 words, or an empty text if there is only a greeting or a test so far"', next && '"next": ["three short messages the person might send next, in their own voice, under 10 words each"]'].filter(Boolean).join(", ")}}. Use the person's language.`;
 		(async () => {
 			const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model), { stream_options, tool_choice, max_completion_tokens, stop, ...body } = old;
 			const r = await fetch(`${model.baseUrl.replace(/\/+$/, "")}/chat/completions`, { method: "POST", signal: AbortSignal.any([mine.signal, AbortSignal.timeout(60000)]), headers: { "Content-Type": "application/json", ...(auth?.apiKey ? { Authorization: `Bearer ${auth.apiKey}` } : {}), ...auth?.headers },

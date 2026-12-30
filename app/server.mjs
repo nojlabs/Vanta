@@ -173,7 +173,9 @@ function parseEntries(raw) {
   for (const line of raw.split("\n")) if (line.trim()) try { out.push(JSON.parse(line)); } catch {}
   return out;
 }
-const titleOf = (name, items) => (name || items.find((i) => i.who === "me" && i.text)?.text || (items.some((i) => i.pastes?.length) ? items.flatMap((x) => x.pastes || []).find((x) => x.title)?.title || "Pasted text" : items.some((i) => i.photos?.some((p) => CLIP.test(p || ""))) ? "Video" : "Photo")).replace(/\s+/g, " ").slice(0, 80);
+/** "New chat" and the like say nothing, so such a chat counts as not named yet. */
+const realName = (n) => /^\W*(an? )?(new|untitled|unnamed|empty) (chat|conversation)\W*$/i.test(n || "") ? "" : n || "";
+const titleOf = (name, items) => (realName(name) || items.find((i) => i.who === "me" && i.text)?.text || (items.some((i) => i.pastes?.length) ? items.flatMap((x) => x.pastes || []).find((x) => x.title)?.title || "Pasted text" : items.some((i) => i.photos?.some((p) => CLIP.test(p || ""))) ? "Video" : "Photo")).replace(/\s+/g, " ").slice(0, 80);
 async function summarize(file) {
   const st = await fsp.stat(file), stamp = `${st.mtimeMs}:${st.size}`, old = summaries.get(file);
   if (old?.stamp === stamp) return old.summary;
@@ -295,7 +297,7 @@ class Chat {
   async start() {
     if (this.copy && (await this.ask({ type: "clone" }, 60000)).cancelled) throw new Error("That chat couldn't be copied.");
     const s = await this.ask({ type: "get_state" }, 60000);
-    this.id = s.sessionId; this.name ||= s.sessionName; this.model = s.model; this.level = this.normal = usualLevel = s.thinkingLevel; if (held.has(this.id)) { this.queue = held.get(this.id); held.delete(this.id); }
+    this.id = s.sessionId; this.name ||= realName(s.sessionName); this.model = s.model; this.level = this.normal = usualLevel = s.thinkingLevel; if (held.has(this.id)) { this.queue = held.get(this.id); held.delete(this.id); }
     const e = await this.ask({ type: "get_entries" }, 60000);
     this.items = itemsFrom(e.entries, e.leafId); this.tokens = usedIn(e.entries, e.leafId);
     live.set(this.id, this);
@@ -350,12 +352,12 @@ class Chat {
   }
   /** Asks for a chat name and follow-up questions with one small extra request, only while nothing else needs the graphics card. */
   hint() {
-    const mine = this.items.filter((i) => i.who === "me").length, name = pref("autoName") && !this.name && mine <= 2, next = pref("followUps");
+    const name = pref("autoName") && !this.name, next = pref("followUps");
     if (this.dead || !name && !next || pc.state === "making" || [...live.values()].some((c) => c.busy) || this.tokens > .85 * this.model?.contextWindow) return;
     this.ask({ type: "prompt", message: `/vanta-hint ${[name && "name", next && "next"].filter(Boolean).join(" ")}` }).catch(() => {});
   }
   hinted({ title, next }) {
-    if (this.busy) return;
+    if (this.busy) return; title = realName(title); // no real name yet: it asks again after the next answer
     if (title && !this.name && pref("autoName")) { this.name = title; this.ask({ type: "set_session_name", name: title }).then(() => tell({ type: "chats" })).catch(() => {}); }
     if (next?.length && pref("followUps")) { this.next = next; tell({ chat: this.id, type: "next", next }); }
   }
