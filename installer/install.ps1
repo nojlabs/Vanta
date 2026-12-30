@@ -1,9 +1,11 @@
 ﻿# First step of the installer: finds or gets Node, then installer\setup.mjs does the rest. Needs no administrator rights.
-param([string]$To = '', [string]$Node = '', [switch]$DryRun, [switch]$Yes)
+param([string]$To = '', [string]$Node = '', [switch]$DryRun, [switch]$Yes, [switch]$Text, [string]$Talk = '', [string]$Model = '', [string]$Desktop = '')
+# Talk is the folder where the window reads what happens. With it, nothing is asked here: the window already did.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $part = (Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'parts.json') | ConvertFrom-Json).node
-$tmp = $null
+$tmp = $null; if ($Talk) { $Yes = $true }
+function Send-Window($o) { if ($Talk) { [IO.File]::AppendAllText((Join-Path $Talk 'events.jsonl'), (ConvertTo-Json -Compress $o) + "`n") } }
 try {
   if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { throw 'Vanta needs a normal 64-bit Windows PC.' }
   Write-Host "`n  Vanta installer`n"
@@ -29,7 +31,7 @@ try {
     if (-not $Yes -and (Read-Host 'Get it now? Type yes') -notmatch '^\s*y(es)?\s*$') { Write-Host 'Nothing was downloaded.'; exit 0 }
     $parts = Join-Path $To 'parts'; New-Item -ItemType Directory -Force $parts | Out-Null
     $tmp = Join-Path $parts ('node-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
-    $zip = Join-Path $tmp 'node.zip'
+    $zip = Join-Path $tmp 'node.zip'; Send-Window @{ stage = 'Getting Node, which runs Vanta' }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
     Invoke-WebRequest -UseBasicParsing -Uri $part.url -OutFile $zip
@@ -38,8 +40,8 @@ try {
     Move-Item (Get-ChildItem (Join-Path $tmp 'out') -Directory | Select-Object -First 1).FullName (Join-Path $parts 'nodejs')
     $Node = $own
   }
-  $more = @('--to', $To); if ($DryRun) { $more += '--dry' }; if ($Yes) { $more += '--yes' }
+  $more = @('--to', $To); if ($DryRun) { $more += '--dry' }; if ($Yes -and -not $Talk) { $more += '--yes' }; if ($Model) { $more += '--model', $Model }; if ($Talk) { $more += '--talk', $Talk }; if ($Desktop) { $more += '--desktop', $Desktop }
   & $Node (Join-Path $PSScriptRoot 'setup.mjs') @more
   exit $LASTEXITCODE
-} catch { Write-Host "`nIt stopped: $($_.Exception.Message)" -ForegroundColor Yellow; exit 1 }
+} catch { Send-Window @{ fault = $_.Exception.Message }; Write-Host "`nIt stopped: $($_.Exception.Message)" -ForegroundColor Yellow; exit 1 }
 finally { if ($tmp -and (Test-Path $tmp)) { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue } }

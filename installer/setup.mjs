@@ -26,7 +26,7 @@ export function pick(pc, parts = PARTS) {
   if (pc.ram < s.ram) throw no(`This PC has ${gb(pc.ram)} GB of memory. It needs at least 16 GB.`);
   if (card.driver < s.driver) throw new Error(`The driver of your ${card.name} is too old for Strata (${card.driver}, it needs ${s.driver}). Get the newest one from nvidia.com/drivers and start this again.`);
   const all = parts.models.filter((m) => card.total >= m.card && pc.ram >= m.ram), model = all.find((m) => card.total >= m.best);
-  return { card, model, fits: [model, ...all.filter((m) => m !== model)], context: card.total >= 15000 ? 131072 : card.total >= 11000 ? 65536 : 32768, slow: card.total < 11500 || pc.ram < 30000 };
+  return { card, model, fits: [model, ...all.filter((m) => m !== model)], context: card.total >= 15000 ? 131072 : card.total >= 11000 ? 65536 : 32768, slow: card.total < 11500 || pc.ram < 30000, normal: !all.some((m) => m.uncensored) };
 }
 
 // ---------------------------------------------------------------- downloads
@@ -103,12 +103,12 @@ function shortcut(to, desktop) {
 }
 
 // ---------------------------------------------------------------- the plan, then the work
-export function planText({ pc, card, model, slow }, to, parts = PARTS) {
-  const s = parts.strata, zips = [...parts.swap.files, ...s.files], get = sum(zips) + s.engine + model.size, need = get + sum(zips) * 3 + s.engine * 2 + 11 * GB;
+export function planText({ pc, card, model, slow, normal }, to, parts = PARTS) {
+  const s = parts.strata, zips = [...parts.swap.files, ...s.files], get = sum(zips) + s.engine + model.size, need = get + sum(zips) * 3 + s.engine * 2 + model.extra;
   return { need, get, text: [
-    `This PC: ${card.name} with ${Math.round(card.total / 1024)} GB, ${Math.round(pc.ram / 1024)} GB of memory, ${size(pc.disk)} free where Vanta goes.`, ...(slow ? ['It will run, but slowly: Strata suggests a graphics card with 12 GB, and 32 GB of memory helps.'] : []), '', `The plan, in ${to}:`,
+    `This PC: ${card.name} with ${Math.round(card.total / 1024)} GB, ${Math.round(pc.ram / 1024)} GB of memory, ${size(pc.disk)} free where Vanta goes.`, ...(slow ? ['It will run, but slowly: Strata suggests a graphics card with 12 GB, and 32 GB of memory helps.'] : []), ...(normal ? ['The uncensored chat model needs a 12 GB graphics card and 32 GB of memory, so this PC gets the normal one.'] : []), '', `The plan, in ${to}:`,
     `  1. Copy Vanta there.`, `  2. Get ${s.what}: ${size(sum(s.files) + s.engine)} from github.com (${s.license}).`, `  3. Get ${parts.swap.what}: ${size(sum(parts.swap.files))} from github.com (${parts.swap.license}).`,
-    `  4. Get the chat model ${model.name}: ${size(model.size)} from huggingface.co (${model.license}).`, `  5. Put a Vanta shortcut on your desktop.`, `  6. Speed test: find the fastest settings for this PC. It asks you first.`, '',
+    `  4. Get the chat model ${model.name}: ${size(model.size)} from huggingface.co (${model.license}).${model.uncensored ? ' This model is uncensored: it refuses much less, so judge its answers yourself.' : ''}`, `  5. Put a Vanta shortcut on your desktop.`, `  6. Speed test: find the fastest settings for this PC. It asks you first.`, '',
     `Downloads: ${size(get)}. Each file is checked before it's used.`, `Nothing is opened to the internet, and it needs no administrator rights.`].join('\n') };
 }
 // ---------------------------------------------------------------- the speed test
@@ -131,10 +131,10 @@ export async function speedTest({ strata, model, say, ask, tuner, stop, signal }
 }
 
 /** Runs one of Strata's own commands in this window, so its progress shows. */
-const strataRun = (strata, args, show) => new Promise((ok) => { const p = spawn(strata.python, [path.join(strata.folder, 'strata.py'), ...args], { cwd: strata.folder, env: { ...process.env, ...strata.env }, stdio: ['ignore', show ? 'inherit' : 'pipe', show ? 'inherit' : 'pipe'], windowsHide: !show }); let o = ''; for (const s of [p.stdout, p.stderr]) s?.on('data', (d) => { o = (o + d).slice(-4000); }); p.on('error', (e) => ok({ code: -1, out: e.message })); p.on('close', (code) => ok({ code, out: o.trim() })); });
+const strataRun = (strata, args, show) => new Promise((ok) => { const p = spawn(strata.python, [path.join(strata.folder, 'strata.py'), ...args], { cwd: strata.folder, env: { ...process.env, ...strata.env }, stdio: ['ignore', show === true ? 'inherit' : 'pipe', show === true ? 'inherit' : 'pipe'], windowsHide: show !== true }); let o = ''; for (const s of [p.stdout, p.stderr]) { let rest = ''; s?.setEncoding('utf8').on('data', (d) => { o = (o + d).slice(-4000); if (typeof show !== 'function') return; const l = (rest + d).split(/[\r\n]+/); rest = l.pop(); l.filter((x) => x.trim()).forEach(show); }); } p.on('error', (e) => ok({ code: -1, out: e.message })); p.on('close', (code) => ok({ code, out: o.trim() })); });
 
 /** Everything after the plan. The tests hand in their own parts, Strata and tuner. */
-export async function install({ to, pc = look(to), parts = PARTS, choose, say = console.log, ask = async () => false, bar = () => {}, tuner, signal, python, show = true, desktop, ports = [4350, 8350], restrict = true }) {
+export async function install({ to, pc = look(to), parts = PARTS, choose, say = console.log, ask = async () => false, bar = () => {}, tuner, signal, python, show = true, desktop, ports = [4350, 8350], restrict = true, pause = 15000 }) {
   const p = { pc, ...pick(pc, parts) }; if (choose) p.model = (await choose(p.fits)) || p.model; const { model, context } = p, plan = planText(p, to, parts); say('\n' + plan.text);
   const at = (...x) => path.join(to, ...x), zfile = (f) => at('parts', 'downloads', base(f)), home = at('parts', 'strata'), config = path.join(home, 'local', 'Strata', 'install', `strata-qwen4-35b-a3b-${model.build.toLowerCase()}.json`), here = fs.existsSync(config);
   if (pc.disk < (here ? 5 * GB : plan.need)) throw new Error(`There isn’t enough room: this needs about ${size(here ? 5 * GB : plan.need)} free, and ${to} has ${size(pc.disk)}.`);
@@ -153,8 +153,11 @@ export async function install({ to, pc = look(to), parts = PARTS, choose, say = 
   const check = await strataRun(strata, ['install', '--check']); if (check.code) throw new Error(check.code === 3221225781 ? 'Strata needs Microsoft’s Visual C++ files. Get them from https://aka.ms/vs/17/release/vc_redist.x64.exe and start this again.' : `Strata says it can’t run on this PC, so Vanta can’t either:\n${check.out.split(/\r?\n/).slice(-12).join('\n')}`);
   say('Strata checked this PC: it can run here.\n\nNow Strata gets its engine and the chat model. This is the big part. If it stops, start this again and it goes on where it was.\n');
   // The part that guesses words ahead is always asked for: left to itself, Strata leaves it out when another program happens to fill the card right now.
-  const set = await strataRun(strata, ['install', '--family', 'qwen4-35b-a3b', '--model', model.build, '--ple', 'q4', '--mtp', 'on', '--kv', 'int8', '--vision', 'cpu', '--context', String(context), '--port', '8080', '--data-dir', at('models'), '--source', 'huggingface', '--feed', parts.strata.feed, '--no-start', '--yes'], show);
+  const getModel = () => strataRun(strata, ['install', '--family', 'qwen4-35b-a3b', '--model', model.build, ...(model.uncensored ? [] : ['--ple', 'q4']), '--mtp', 'on', '--kv', 'int8', '--vision', 'cpu', '--context', String(context), '--port', '8080', '--data-dir', at('models'), '--source', 'huggingface', '--feed', parts.strata.feed, '--no-start', '--yes'], show), sees = () => !!load(config)?.vision; let set = await getModel();
   if (set.code || !fs.existsSync(config)) throw new Error('Strata couldn’t finish setting up the chat model. The reason is just above. Start this again, everything it already got is kept.');
+  // Strata goes on without its picture reader when that one download fails, so ask again before giving up on it.
+  for (let i = 0; i < 2 && !sees(); i++) { say('The part that looks at pictures didn’t arrive. Trying again.'); await nap(pause); const again = await getModel(); if (again.code) break; }
+  if (!sees()) say('Note: Vanta works, but can’t look at pictures yet, because one download didn’t arrive. Start this again later to get it.');
   strata.env = strataEnv(home, true);
 
   // ---- the settings. A second run keeps the ports, the name and everything the person changed.
@@ -170,7 +173,33 @@ export async function install({ to, pc = look(to), parts = PARTS, choose, say = 
   // Last, so everything already works if the person skips it or closes the window.
   const tuned = await speedTest({ strata, model, say, ask, tuner, signal });
   say(`\nVanta is ready. Open it with the shortcut, and type the 8 numbers its window shows.\nFor your Mac, phone or iPad: "Connect my devices.bat" in ${to}, and docs\\SETUP.md.`);
-  return { port, enginePort, model, tuned, strata };
+  return { port, enginePort, model, tuned, strata, icon, pictures: sees() };
+}
+
+// ---------------------------------------------------------------- the same, for the window
+/** Tells the window what happens, one JSON line each, and waits for its answers in the other file. The window already asked "Start?". */
+export async function forWindow({ to, folder, id, desktop }) {
+  const tell = (o) => fs.appendFileSync(path.join(folder, 'events.jsonl'), JSON.stringify(o) + '\n'), quit = new AbortController(), sizes = new Map(); let n = 0, model, testing = false, all = [], last = 0;
+  const heard = () => { try { return fs.readFileSync(path.join(folder, 'answers.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
+  const watch = setInterval(() => { if (heard().some((x) => x.stop)) quit.abort(new Error('You stopped it.')); }, 300), plain = (t) => t.replace(/ To stop early, press Ctrl\+C\./, '').replace(/^\s*Speed test: /, '').replace(/^\s*Result: /, '').trim().replace(/^\w/, (c) => c.toUpperCase());
+  const total = () => { const have = [...sizes.values()].reduce((x, y) => x + y, 0); if (Date.now() - last > 300) { last = Date.now(); tell({ have: Math.min(have, model.size), size: model.size, timed: true }); } };
+  // Strata's own lines: its steps, how far each file is, and the rest for "Details".
+  const show = (l) => {
+    const step = /=== Step (\d+):/.exec(l), at = /^\s*(checking )?(\S+\.\w+):\s+([\d.]+) \/ ([\d.]+) GB/.exec(l), here = /\[ok\] (\S+\.\w+) (?:already )?downloaded/.exec(l);
+    if (step) tell({ stage: +step[1] < 5 ? 'Getting Strata ready' : +step[1] === 5 ? 'Downloading the chat model' : +step[1] === 6 ? 'Preparing the chat model, this takes a few minutes' : 'Finishing' });
+    const made = /^\s*writing \w+: ([\d.]+) \/ ([\d.]+) GB/.exec(l); if (made) { if (Date.now() - last > 300) { last = Date.now(); tell({ have: +made[1] * GB, size: +made[2] * GB, timed: true }); } return; }
+    if (at) { if (!at[1]) { sizes.set(at[2], +at[3] * GB); total(); } return; }
+    if (here) { try { sizes.set(here[1], fs.statSync(path.join(to, 'models', 'models', 'qwen4-35b-a3b', here[1])).size); } catch {} last = 0; total(); }
+    if (!/^\s*layer \d+ done|^\s*>|setup\.sh|127\.0\.0\.1:8080|^\s*All set/.test(l)) tell({ log: l.trimEnd() });
+  };
+  const ask = async (q) => {
+    if (/Start\?/.test(q)) return true; const kind = /Run it now/.test(q) ? 'test' : 'use', me = ++n; tell({ ask: kind, id: me, text: plain(all.at(-1)) });
+    for (;;) { const x = heard().find((y) => y.id === me); if (x) { testing = kind === 'test' && x.yes; return x.yes; } await nap(200); }
+  };
+  try {
+    const r = await install({ to, desktop, show, ask, signal: quit.signal, choose: async (fits) => { const m = fits.find((x) => x.id === id); if (!m) throw new Error('That chat model doesn’t fit this PC.'); return model = m; }, bar: (name, have, size) => { if (Date.now() - last > 300 || have === size) { last = Date.now(); tell({ stage: 'Getting Strata', have, size }); } }, say: (t) => { all.push(t); tell({ say: t, testing }); if (/^(Got|Already here): .*swap/.test(t)) tell({ stage: 'Unpacking Strata and checking this PC' }); } });
+    if (!r) throw new Error('Nothing was changed.'); const said = [...all].reverse().find((t) => /^\s*(Result:|The test didn’t finish|OK, your settings|Done, Vanta now uses|Skipped\.)/.test(t)); tell({ finished: true, icon: r.icon, result: [said ? plain(said) : '', r.pictures ? '' : 'Vanta can’t look at pictures yet, because one download didn’t arrive. Open the installer again later to get it.'].filter(Boolean).join('\n\n') });
+  } catch (e) { tell({ fault: e.message }); process.exitCode = 1; } finally { clearInterval(watch); }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
@@ -178,6 +207,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   try {
     if (!a.includes('--to')) throw new Error('Use: node installer/setup.mjs --to D:\\Vanta [--dry] [--yes]');
     if (dry) { const pc = look(to), p = pick(pc), plan = planText({ pc, ...p }, to); console.log(`\n${plan.text}\n\n${pc.disk < plan.need ? `There isn’t enough room for this. It needs about ${size(plan.need)} free.\n` : ''}Practice run: nothing was downloaded or changed.`); }
+    else if (a.includes('--talk')) await forWindow({ to, folder: a[a.indexOf('--talk') + 1], id: a[a.indexOf('--model') + 1], desktop: a.includes('--desktop') ? a[a.indexOf('--desktop') + 1] : undefined });
     else {
       const rl = yes ? null : createInterface({ input: process.stdin, output: process.stdout }), tty = process.stdout.isTTY, quit = new AbortController(); let last = 0, testing = false;
       const end = () => { if (testing) quit.abort(new Error('You stopped it.')); else process.exit(130); }; rl?.on('SIGINT', end); process.on('SIGINT', end);

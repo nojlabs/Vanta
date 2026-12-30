@@ -4,15 +4,16 @@
 
 1. Unpack the ZIP and double-click **Install Vanta.bat**.
    Windows may say it doesn't know this file. That's normal for a small project. Only go on if you downloaded it from Vanta's own GitHub page: press **More info**, then **Run anyway**.
-2. Press Enter to accept the folder it suggests, or type another one, like `D:\Vanta`.
-3. Read the plan. If Strata can't run on your PC, it says why and stops here. Type `yes` to start, or anything else to stop. The model is the big part. If your internet drops, start the installer again and it goes on where it stopped.
-4. Last comes the **speed test**. It tries the chat model with different settings and measures which ones answer fastest on your PC, and only tries settings that can't change the answers. It tells you how long it takes, usually about 10 to 20 minutes. Close games and other heavy programs first, or the result may be unclear. Type `yes` to run it, or press Enter to skip it. When it's done, it shows the result and asks before using the new settings.
+2. A window opens and shows your PC. Keep the folder it suggests, or choose another one. If Strata can't run on your PC, it says why and stops here.
+3. Choose the chat model. The best one for your PC is already picked.
+4. Read what it will download, then press **Install**. Nothing is downloaded before that. The model is the big part. If your internet drops or you press **Stop**, open the installer again and it goes on where it stopped.
+5. Last comes the **speed test**. It tries the chat model with different settings and measures which ones answer fastest on your PC, and only tries settings that can't change the answers. It tells you how long it takes, usually about 10 to 20 minutes. Close games and other heavy programs first, or the result may be unclear. You can skip it. When it's done, it shows the result and asks before using the new settings.
    To run it later, or to go back to the standard settings, open **Find fastest settings.bat** in Vanta's folder.
-5. Open **Vanta** from your desktop. A window opens, and then the page. Type the 8 numbers from the window.
+6. Press **Open Vanta**. A black window opens, and then the page. Type the 8 numbers from the black window. Next time, open **Vanta** from your desktop.
 
-Keep that window open while you use Vanta. Closing it turns Vanta off. The first answer takes longer, because the model has to load.
+Keep the black window open while you use Vanta. Closing it turns Vanta off. The first answer takes longer, because the model has to load.
 
-Want to look first? Open PowerShell in the unpacked folder and run this. It shows what fits your PC, the sizes and every step. It downloads and installs nothing, and the folder it asks for is only for showing the plan:
+Want to look first? Open PowerShell in the unpacked folder and run this. It shows what fits your PC, the sizes and every step. It downloads and installs nothing, and the folder it asks for is only for showing the plan. With `-Text` instead of `-DryRun` it installs without the window:
 
 ```powershell
 & '.\Install Vanta.bat' -DryRun
