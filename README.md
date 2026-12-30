@@ -1,10 +1,27 @@
 # Vanta
 
-A private chat app that runs on your own Windows PC. It runs its chat model with [Strata](https://github.com/Niko1221/Strata). Your PC does the work, and your Mac, phone and iPad open it through your own Tailscale network. Chats stay on your PC.
+A private AI chat app that runs on your own computer. Your chats stay there.
 
-**First test version.** It has been installed on one PC so far.
+## 1. Pick the computer that will run it
 
-## What you need
+| | Windows PC | Mac |
+|---|---|---|
+| **You need** | NVIDIA RTX card (20 series or newer), 16 GB of memory | M1 or newer, macOS 15 or newer, 32 GB of memory |
+| **Status** | First version | Test version |
+| **Get it** | **[Download for Windows](https://github.com/nojlabs/vanta/archive/refs/heads/main.zip)**, then do step 2 below | **[Go to the Mac page](https://github.com/nojlabs/vanta/tree/mac#readme)** and follow it instead |
+
+You can open Vanta from your phone, iPad and other computers later. They don't need any of this.
+
+## 2. Install it on your Windows PC
+
+1. Unpack the ZIP: right-click it and choose **Extract All**.
+2. Open the new folder and double-click **Install Vanta.bat**. A window opens and checks your PC.
+3. Pick a folder and a chat model, read the plan, and press **Install**. Nothing big downloads before that. It takes a while, because the chat model is 28 GB or more.
+4. Open **Vanta** on your desktop and type the 8 numbers its window shows.
+
+[Add your phone or another computer](docs/SETUP.md) · [What it uses from others](LICENSES.md)
+
+## What your PC needs
 
 - Windows 10 or 11, 64-bit
 - An NVIDIA RTX graphics card, 20 series or newer, with at least 6 GB. 12 GB or more is better
@@ -14,11 +31,7 @@ A private chat app that runs on your own Windows PC. It runs its chat model with
 
 If Strata can't run on your PC, the installer says so and stops. There's no other engine to fall back to.
 
-A Mac can't be the main computer.
-
-## Updates
-
-Vanta looks once a day for a newer version here on GitHub and asks before it installs one. It only uses files signed with Vanta's own key. You can turn that off in Settings.
+**First test version.** It has been installed on one PC so far.
 
 ## The chat model
 
@@ -26,13 +39,9 @@ The main one is an uncensored Qwen4 35B, made by [SC117](https://huggingface.co/
 
 It needs a 12 GB card and 32 GB of memory. The installer also lists the normal Qwen4 35B, and picks that one by itself on a smaller PC.
 
-## Install
+## Updates
 
-1. On this page, press **Code**, then **Download ZIP**. Unpack it.
-2. Double-click **Install Vanta.bat**. A window opens: it looks at your PC, lets you choose the folder and the chat model, shows what it will download and how big it is, and waits until you press **Install**.
-3. Open **Vanta** on your desktop and type the 8 numbers its window shows.
-
-More help, and how to add your Mac or phone: [docs/SETUP.md](docs/SETUP.md). What it uses from others: [LICENSES.md](LICENSES.md).
+Vanta looks once a day for a newer version here on GitHub and asks before it installs one. It only uses files signed with Vanta's own key. You can turn that off in Settings.
 
 ## What's in it
 
@@ -46,3 +55,4 @@ Making pictures and videos isn't in this version yet.
 - `local/`, `parts/` and `models/` only exist on an installed PC. **Never share `local/`**: it holds chats, keys and settings.
 - `installer/parts.json` lists what it downloads. Strata's engine and model come from Strata's own signed list and are checked by Strata.
 - Tests: `node tools/install-test.mjs <path to llama-swap.exe>` and `node tools/tune-test.mjs`. Neither uses the graphics card.
+- The Mac version is on the `mac` branch.
