@@ -16,6 +16,7 @@ import { makeBring } from "./bring.mjs";
 import { makeSmall } from "./small.mjs";
 import { makeUpdate } from "./update.mjs";
 import { MAC, HOST, BOX, inOurWords } from "../engine/host.mjs";
+import { makeFiles } from "./files.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOME = os.homedir();
@@ -766,6 +767,7 @@ const bring = makeBring({ data: DATA, work: WORK, sessions: SESSIONS, itemsFrom,
     const to = new URL(route, url); for (const [k, v] of Object.entries(query)) to.searchParams.set(k, v);
     try { return await fetch(to, { headers: { Authorization: `Bearer ${key}` }, redirect: "error", signal: AbortSignal.timeout(ms) }); } catch { throw new Error("The Mac didn't answer. Wake it and try again."); }
   } });
+const files = makeFiles({ saved, types: TYPES, savePhoto, saveVideo, sendFile, savePaste: (b) => routes["POST /api/paste"](null, b) });
 const lock = makeLock({ folder: DATA, port: PORT, origin: ORIGIN, changed: () => { tell({ type: "devices", waiting: lock.waiting() }); shutLocked(); } });
 /** Stop sending news to pages whose device was locked or removed. */
 const shutLocked = () => { for (const [r, d] of pages) if (!lock.isOpen(d)) r.end(); };
@@ -974,6 +976,8 @@ const server = http.createServer(async (req, res) => {
       if (f && side && !s && /^video/.test(TYPES[path.extname(f).toLowerCase()])) return json(res, { error: "There's no still of this video." }, 404);
       return f ? sendFile(req, res, s || f, !s && url.searchParams.has("save")) : json(res, { error: "That file isn't there." }, 404);
     }
+    if (url.pathname === "/file" && req.method === "GET") return await files.send(req, res, url.searchParams.get("pass"), url.searchParams.has("save"), me);
+    if (url.pathname === "/api/files" && req.method === "POST") return json(res, await files.run(JSON.parse((await body(req, 65536)).toString() || "{}"), me));
     if (url.pathname === "/api/video" && req.method === "POST") return json(res, { path: await saveVideo(decodeURIComponent(req.headers["x-name"] || ""), req) });
     if (url.pathname === "/api/hear" && req.method === "POST") return json(res, { text: await hear(await body(req, 8 * 1024 * 1024)) });
     if (url.pathname === "/api/photo" && req.method === "POST") return json(res, { path: await savePhoto(decodeURIComponent(req.headers["x-name"] || ""), await body(req, 60 * 1024 * 1024)) });

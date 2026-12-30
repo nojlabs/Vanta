@@ -1,7 +1,7 @@
 {
- "version": "1.1",
- "page": "https://github.com/nojlabs/vanta",
- "from": "https://raw.githubusercontent.com/nojlabs/vanta/updates",
+ "version": "1.2",
+ "page": "https://github.com/nojlabs/vanta/tree/mac",
+ "from": "https://raw.githubusercontent.com/nojlabs/vanta/updates-mac",
  "keys": [
   "MCowBQYDK2VwAyEAvLtlWhZ7Z52g9jB2R7y6GxGgeFRwWJemMqrlNJ1HzLw="
  ],
@@ -16,6 +16,7 @@
   "app/app.js",
   "app/app.webmanifest",
   "app/bring.mjs",
+  "app/files.mjs",
   "app/gate.js",
   "app/icon.png",
   "app/index.html",
@@ -37,6 +38,7 @@
   "engine/here.mjs",
   "engine/host.mjs",
   "engine/photo.mjs",
+  "engine/private.mjs",
   "engine/type.mjs",
   "engine/web.mjs",
   "installer/engines/strata.mjs",

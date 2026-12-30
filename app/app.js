@@ -679,7 +679,7 @@ function pill() {
 // ---------------------------------------------------------------- telemetry: how fast the last answer was, and how hard the PC is working
 const gb = (mb) => (mb / 1024).toFixed(1), seg = (part) => el('div.seg', {}, el('i', { style: `width:${Math.max(0, Math.min(100, Math.round(100 * part)))}%` }));
 const roomy = matchMedia('(min-width: 1181px)');
-function telemetry(on, keep) { document.body.classList.toggle('tele', on); $('toTele').setAttribute('aria-pressed', String(on)); if (keep && roomy.matches) try { localStorage.tele = on ? 1 : 0; } catch {} gauges(); if (on) look_at_pc(); }
+function telemetry(on, keep) { if (on && filesOn()) files(false); document.body.classList.toggle('tele', on); $('toTele').setAttribute('aria-pressed', String(on)); if (keep && roomy.matches) try { localStorage.tele = on ? 1 : 0; } catch {} gauges(); if (on) look_at_pc(); }
 function gauges() {
   const t = S.stats, g = t?.gpu, card = $('gpu'); card.hidden = !g;
   if (g) card.replaceChildren(el('div', {}, el('b', {}, g.name.replace(/^NVIDIA (GeForce )?/, '')), el('span.q', {}, g.temp + '°C')), seg(g.used / g.total), el('div', {}, el('span.q', {}, 'VRAM'), el('span.num', {}, `${gb(g.used)} / ${gb(g.total)} GB`)));
@@ -697,6 +697,71 @@ async function look_at_pc() {
   try { S.stats = await api('stats'); } catch { S.stats = null; } gauges();
 }
 setInterval(look_at_pc, 3000);
+
+// ---------------------------------------------------------------- files: looking at what's on the Mac and the PC. It can't change anything.
+Object.assign(ICON, { folder: '<path d="M2.500 13.500v-9h4.300l1.700 2h7v7z"/>', file: '<path d="M5 2.500h5.500L14 6v9.500H5zM10.500 2.500V6H14"/>', picture: '<rect x="2.500" y="3" width="13" height="12" rx="2"/><path d="M2.500 12l3.500-3.500 3 3 2-2 4.500 4"/>', film: '<rect x="2.500" y="4" width="13" height="10" rx="2"/><path d="M7.500 7v4l3.500-2z"/>', locked: '<rect x="4" y="8" width="10" height="7" rx="1.500"/><path d="M6 8V6a3 3 0 0 1 6 0v2"/>', into: '<path d="M7 4l5 5-5 5"/>', back: '<path d="M11 4L6 9l5 5"/>', shut: '<path d="M4.500 4.500l9 9M13.500 4.500l-9 9"/>' });
+const F = { place: 'pc', kids: {}, open: new Set(), wait: null, ask: null, view: null, why: null, turn: 0, top: 0, yes: [] };
+const bytesOf = (n) => n == null ? '' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(1) + ' GB';
+const filesOn = () => document.body.classList.contains('files'), atFiles = (b) => api('files', { place: F.place, ...b });
+const forget = () => { F.turn++; Object.assign(F, { kids: {}, open: new Set(), wait: null, ask: null, view: null, why: null, top: 0, yes: [] }); };
+/** Is p somewhere inside the folder? */
+const inside = (p, dir) => p.startsWith(dir.replace(/[\\/]$/, '') + (dir.includes('\\') ? '\\' : '/'));
+/** Closing the panel forgets what was open, so a private folder asks again next time. */
+function files(on) {
+  if (on && document.body.classList.contains('tele')) telemetry(false);
+  document.body.classList.toggle('files', on); $('toFiles').setAttribute('aria-pressed', String(on)); forget();
+  if (on) { F.place = S.place; browse(''); } else $('files').replaceChildren();
+}
+/** Opens a folder. Nothing comes back for a private one until the person says yes. */
+async function browse(p, sure) {
+  const turn = F.turn; F.wait = p; F.ask = F.why = null; tree();
+  try {
+    const r = await atFiles({ do: 'list', path: p, sure, within: F.yes.findLast((y) => inside(p, y)) }); if (turn !== F.turn) return;
+    if (r.asks) F.ask = { name: r.name, go: () => browse(p, true) }; else { if (sure) F.yes.push(p); F.kids[p] = r; F.open.add(p); }
+  } catch (e) { if (turn !== F.turn) return; if (p) toast(e.message); else F.why = e.message; }
+  F.wait = null; tree();
+}
+async function peep(f, sure) {
+  const turn = F.turn; F.wait = f.path; F.ask = null; tree();
+  try {
+    const r = await atFiles({ do: 'open', path: f.path, size: f.size, sure, within: F.yes.findLast((y) => inside(f.path, y)) }); if (turn !== F.turn) return;
+    if (r.asks) F.ask = { name: r.name, go: () => peep(f, true) }; else F.view = r;
+  } catch (e) { if (turn !== F.turn) return; toast(e.message); }
+  F.wait = null; tree();
+}
+async function addSeen(v) {
+  const chat = S.chat, r = await atFiles({ do: 'add', pass: v.pass }); if (S.chat !== chat) return;
+  if (r.file) S.photos.push(r.file); else S.pastes.push(r.paste);
+  tray(); frame_state(); toast(`${v.name} is in the message box.`); if (!roomy.matches) files(false); if (!touch.matches) $('text').focus();
+}
+function tree() {
+  if (!filesOn()) return;
+  const box = $('files'), v = F.view, shutIt = el('button.q.icon', { 'aria-label': 'Close files', onclick: () => { files(false); $('toFiles').focus(); } }, icon('shut', 18)); if ($('tree')) F.top = $('tree').scrollTop;
+  if (v) {
+    const src = '/file?pass=' + v.pass, note = (t) => el('p.note', {}, t), body = el(v.kind === 'text' && /\.(md|markdown)$/i.test(v.name) ? 'div.pi' : 'div', { id: 'seen' });
+    if (v.far) body.append(note(v.kind === 'video' ? 'Add it to the chat to watch it, or save a copy.' : 'Save a copy to listen to it.'));
+    else if (v.kind === 'image') body.append(el('img', { src, alt: v.name }));
+    else if (v.kind === 'video') body.append(el('video', { src, controls: true, playsInline: true, preload: 'metadata' }));
+    else if (v.kind === 'audio') body.append(el('audio', { src, controls: true }));
+    else if (v.kind === 'text') { if (!v.text.trim()) body.append(note('This file is empty.')); else if (body.classList.contains('pi')) body.insertAdjacentHTML('beforeend', blocks(v.text).join('')); else body.append(el('pre', {}, v.text)); if (v.cut) body.append(note('This is the first part. Save a copy to see all of it.')); }
+    else body.append(note('This kind of file can’t be shown here. You can save a copy.'));
+    const add = v.kind === 'other' || v.kind === 'audio' || v.kind === 'text' && !v.text.trim() ? null : el('button.main', {}, 'Add to chat'); if (add) add.onclick = async () => { add.disabled = true; add.textContent = 'Adding'; try { await addSeen(v); } catch (e) { toast(e.message); } add.disabled = false; add.textContent = 'Add to chat'; };
+    return box.replaceChildren(el('div.teletop', {}, el('button.q.icon', { 'aria-label': 'Back to the list', onclick: () => { F.view = null; tree(); } }, icon('back', 18)), el('h2', { title: v.name }, v.name), shutIt), body, el('div.fbar', {}, el('a.two', { href: src + '&save', download: '' }, 'Save a copy'), add));
+  }
+  const rows = [], walk = (p, deep) => {
+    const k = F.kids[p]; for (const f of k.entries) {
+      const on = f.folder && F.open.has(f.path) && F.kids[f.path], kind = f.asks ? 'locked' : f.folder ? 'folder' : isVideo(f.name) ? 'film' : /\.(png|jpe?g|webp|gif)$/i.test(f.name) ? 'picture' : 'file';
+      const turn = f.folder ? icon('into', 10) : el('i.gapless'); if (on) turn.classList.add('turn');
+      rows.push(el('button.f', { style: `padding-left:${8 + deep * 16}px`, title: f.name, 'aria-expanded': f.folder ? String(!!on) : null, onclick: () => { if (!f.folder) return peep(f); if (!on) return browse(f.path); F.open.delete(f.path); for (const x of Object.keys(F.kids)) if (x === f.path || inside(x, f.path)) { F.open.delete(x); delete F.kids[x]; } tree(); } }, turn, icon(kind, 15), el('span', {}, f.name), el('small', {}, F.wait === f.path ? 'Opening' : f.asks ? 'Asks first' : bytesOf(f.size))));
+      if (on) walk(f.path, deep + 1);
+    }
+    if (!k.entries.length) rows.push(el('p', { style: `padding-left:${deep * 16}px` }, 'Empty')); if (k.more) rows.push(el('p', {}, `And ${k.more.toLocaleString()} more that aren’t shown`));
+  };
+  if (F.kids['']) walk('', 0); else if (F.why) rows.push(el('p', {}, F.why + ' ', el('button', { onclick: () => browse('') }, 'Try again'))); else rows.push(el('p', {}, 'Opening'));
+  box.replaceChildren(el('div.teletop', {}, el('h2', {}, 'Files'), shutIt), S.host === 'mac' ? '' : el('div.which', { role: 'group', 'aria-label': 'Which computer' }, ...['mac', 'pc'].map((p) => el('button', { 'aria-pressed': String(F.place === p), onclick: () => { if (F.place === p) return; forget(); F.place = p; browse(''); } }, p === 'mac' ? 'Mac' : 'PC'))), el('div', { id: 'tree' }, ...rows),
+    F.ask ? el('div.fask', { role: 'alertdialog', 'aria-label': 'Open it?' }, el('p', {}, 'Open ', el('b', {}, F.ask.name), F.place === 'mac' ? ' on your Mac?' : ' on your PC?', ' It looks private.'), el('div.fbar', {}, el('button.two', { onclick: () => { F.ask = null; tree(); } }, 'No'), el('button.main', { onclick: F.ask.go }, 'Open'))) : '');
+  $('tree').scrollTop = F.top;
+}
 let shelf = 'all';
 let picking = null; // the files picked in the gallery, or nothing when just looking
 function picked() {
@@ -829,6 +894,13 @@ function tint() {
 }
 macDark.addEventListener('change', tint); setInterval(tint, 30000); document.addEventListener('visibilitychange', tint);
 
+// ---------------------------------------------------------------- text size and font, kept on each device by itself
+const SIZES = [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']], FONTS = [['inter', 'Inter'], ['own', 'This device’s own']];
+/** Small on a Mac until something else is picked, normal everywhere else. */
+const looks = () => { let s, f; try { s = localStorage.size; f = localStorage.font; } catch {} return { size: SIZES.some(([x]) => x === s) ? s : /Mac/.test(navigator.platform) && !navigator.maxTouchPoints ? 'small' : 'normal', font: f === 'own' ? 'own' : 'inter' }; };
+function dress(k, v) { if (k) try { localStorage[k] = v; } catch {} const l = looks(), d = document.documentElement.dataset; d.size = l.size; d.font = l.font; if (k) { size(); settings(); } }
+dress();
+
 // ---------------------------------------------------------------- settings
 const save = (b) => { if (b.model) S.settings.model = b.model; return api('settings', b).then((r) => { S.settings = r.settings; }).catch((e) => toast(e.message)); };
 const LEVEL = { off: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
@@ -846,6 +918,7 @@ function settings() {
   const rules = el('textarea', { rows: 2, value: pref('instructions'), placeholder: 'Like: keep answers short', 'aria-label': 'Instructions for every model' }); rules.oninput = () => { S.settings.instructions = rules.value; clearTimeout(rulesT); rulesT = setTimeout(() => save({ instructions: rules.value }), 400); };
   const kids = [
     group('Look'),
+    ...[['size', 'Text size', SIZES], ['font', 'Font', FONTS]].map(([k, name, list]) => el('div.line2.tall', {}, el('span', {}, name, el('small', {}, 'Only on this device')), el('div.tones', { role: 'group', 'aria-label': name }, ...list.map(([v, n]) => el('button.q', { 'aria-pressed': String(looks()[k] === v), style: v === 'own' ? 'font-family:system-ui,sans-serif' : null, onclick: () => dress(k, v) }, n))))),
     el('div.line2.tall', {}, el('span', {}, 'Color', el('small', {}, tone === 'day' ? 'Porcelain from 7 AM to 7 PM, then Graphite' : tone === 'mac' ? 'Porcelain in light mode, Graphite in dark mode' : 'Stays the same all day')), el('div.tones', {}, ...TONES.map(([id, n, c]) => el('button.q', { 'aria-pressed': String(id === tone), onclick: () => { S.settings.tone = id; tint(); save({ tone: id }); settings(); } }, el('i', { style: 'background:' + (c || 'linear-gradient(90deg,#f7f8f8 50%,#141312 50%)') }), n)))),
     group('Chats'), flip('followUps', 'Suggest follow-up questions', 'Three ideas under each answer. It’s one small extra request, only when your PC is free'), touch.matches ? null : line('Tell me when pictures are done', 'Shows an alert when Vanta isn’t in front', sw('Tell me when pictures are done', !!S.settings.alerts, async () => { let on = !S.settings.alerts; if (on && await Notification.requestPermission() !== 'granted') { on = false; toast('Your browser is blocking alerts for Vanta. Allow them in its settings, then try again.'); } S.settings.alerts = on; await save({ alerts: on }); settings(); })),
     line('Recently deleted', 'Chats you deleted, with a way to put them back', el('button.q', { 'aria-label': 'Open recently deleted', onclick: bin }, 'Open')),
@@ -969,7 +1042,7 @@ $('send').onclick = send; $('stop').onclick = () => { S.status = 'Stopping'; wai
 }).catch((e) => toast(e.message)); };
 $('level').onclick = () => menu('level'); $('state').onclick = () => menu('state'); $('more').onclick = () => menu('more'); $('mine').onclick = () => ownSheet();
 $('toChat').onclick = () => { hide(); page('talk'); }; $('toQueue').onclick = night; $('toPrompts').onclick = () => prompts();
-$('toTele').onclick = () => telemetry(!document.body.classList.contains('tele'), true); $('shutTele').onclick = () => { telemetry(false, true); $('toTele').focus(); };
+$('toFiles').onclick = () => files(!filesOn()); $('toTele').onclick = () => telemetry(!document.body.classList.contains('tele'), true); $('shutTele').onclick = () => { telemetry(false, true); $('toTele').focus(); };
 /** Light or dark with one press. Undo brings back what Settings had, like Day and night. */
 $('shade').onclick = () => {
   const was = S.settings.tone || 'day', to = document.documentElement.dataset.tone === 'porcelain' ? 'graphite' : 'porcelain', set = (t) => { S.settings.tone = t; tint(); save({ tone: t }); if (!$('opt').hidden) settings(); };
@@ -1073,7 +1146,7 @@ document.addEventListener('click', (e) => {
   if (S.holding && e.target.isConnected && document.querySelector('.act') && !e.target.closest('.act,.more')) { S.holding = false; side(); }
   const c = e.target.closest('[data-copy]'); if (c) navigator.clipboard.writeText(c.closest('.code').querySelector('code').textContent).then(() => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy code'; }, 1500); });
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (document.querySelector('.act')) { S.holding = false; side(); } else if (!$('menu').hidden) menu(null); else if (!$('meter').hidden) $('meter').hidden = true; else if (S.back) unchange(); else if (!$('view').hidden) hide(); else if (!roomy.matches && document.body.classList.contains('tele')) telemetry(false); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (document.querySelector('.act')) { S.holding = false; side(); } else if (!$('menu').hidden) menu(null); else if (!$('meter').hidden) $('meter').hidden = true; else if (S.back) unchange(); else if (!$('view').hidden) hide(); else if (F.ask) { F.ask = null; tree(); } else if (F.view) { F.view = null; tree(); } else if (!roomy.matches && filesOn()) files(false); else if (!roomy.matches && document.body.classList.contains('tele')) telemetry(false); } });
 document.addEventListener('paste', (e) => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); return addFiles(f); }
   const t = e.clipboardData.getData('text/plain'); if (e.target !== $('text') || t.length < 3000 || !pref('pasteFile')) return;
   e.preventDefault(); api('paste', { text: t }).then((p) => { S.pastes.push(p); tray(); frame_state(); }).catch((x) => { toast(x.message); document.execCommand('insertText', false, t); }); });
@@ -1102,5 +1175,5 @@ async function begin_app() {
   } catch (e) { toast(e.message); }
 }
 /** Takes everything private off the page. What was typed stays in the box. */
-function clear_app() { feed?.close(); feed = null; hide(); Object.assign(S, { chat: null, items: [], chats: [], busy: false, queue: [], next: [] }); nodes.clear(); $('list').replaceChildren(); $('chats').replaceChildren(); $('lib').querySelector('.grid').replaceChildren(); $('set').replaceChildren(); $('extBox').replaceChildren(); page('talk'); }
+function clear_app() { files(false); feed?.close(); feed = null; hide(); Object.assign(S, { chat: null, items: [], chats: [], busy: false, queue: [], next: [] }); nodes.clear(); $('list').replaceChildren(); $('chats').replaceChildren(); $('lib').querySelector('.grid').replaceChildren(); $('set').replaceChildren(); $('extBox').replaceChildren(); page('talk'); }
 tint(); gate();

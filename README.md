@@ -48,11 +48,13 @@ It needs 32 GB of memory, or 24 GB for its small version. The installer also lis
 
 ## Updates
 
-Vanta looks once a day for a newer version here on GitHub and asks before it installs one. It only uses files signed with Vanta's own key. You can turn that off in Settings.
+Vanta looks once a day for a newer version here on GitHub and asks before it installs one. It only uses files signed with Vanta's own key. You can turn that off in Settings. Mac updates are separate from the Windows ones.
+
+**Do you have Vanta 1.1?** It can't update by itself yet. Close Vanta, paste the install line again, and pick the same folder. Your chats, settings and model stay.
 
 ## What's in it
 
-Chats with a local model, looking at pictures you send, web search, files and commands on your Mac (it asks before changing anything), folders, memory and a queue.
+Chats with a local model, looking at pictures you send, web search, files and commands on your Mac (it asks before changing anything), a **Files** panel to look through your Mac, folders, memory, a queue, and a text size and font for each device. **Find fastest settings** tests which settings run your model fastest on your Mac.
 
 Making pictures and videos isn't in this version yet.
 

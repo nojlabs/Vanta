@@ -7,6 +7,7 @@
 import { Type } from "../type.mjs";
 import { here as thisOne } from "../here.mjs";
 import { HOST } from "../host.mjs";
+import { PRIVATE } from "../private.mjs";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -14,7 +15,6 @@ const SETTINGS = process.env.VANTA_SETTINGS_FILE || "";
 const KEYS = process.env.VANTA_KEYS_FOLDER || ""; // pc.key.json and mac.key.json: address and key
 const OWN_TOOLS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 const WEB = /^(web_search|source_check|fetch_content|code_search|get_search_content)$|claude/;
-const PRIVATE = /[\\/]\.?vanta(?:-fresh)?(?![\w-])|passw|secret|token|credential|wallet|cookie|login data|private|api[ _-]?key|\bkeys?\b|_key|\.(env|pem|key|kdbx|ppk|pfx|p12)\b|id_(rsa|ed25519)|[\\/]\.(ssh|aws|gnupg)\b|[\\/]library[\\/](keychains|mail|messages|safari|accounts)\b/i;
 const PICTURES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
 const LIMIT = 12000;
 
