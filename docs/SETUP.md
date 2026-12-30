@@ -3,7 +3,7 @@
 ## 1. On the Windows PC
 
 1. Unpack the ZIP and double-click **Install Vanta.bat**.
-   Windows may say it doesn't know this file. That's normal for a small private project. Only go on if you got it from the friend who invited you: press **More info**, then **Run anyway**.
+   Windows may say it doesn't know this file. That's normal for a small project. Only go on if you downloaded it from Vanta's own GitHub page: press **More info**, then **Run anyway**.
 2. Press Enter to accept the folder it suggests, or type another one, like `D:\Vanta`.
 3. Read the plan. If Strata can't run on your PC, it says why and stops here. Type `yes` to start, or anything else to stop. The model is the big part. If your internet drops, start the installer again and it goes on where it stopped.
 4. Last comes the **speed test**. It tries the chat model with different settings and measures which ones answer fastest on your PC, and only tries settings that can't change the answers. It tells you how long it takes, usually about 10 to 20 minutes. Close games and other heavy programs first, or the result may be unclear. Type `yes` to run it, or press Enter to skip it. When it's done, it shows the result and asks before using the new settings.
