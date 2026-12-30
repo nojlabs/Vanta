@@ -1,0 +1,13 @@
+{
+  "name": "",
+  "port": 4350,
+  "address": "http://localhost:4350",
+  "engineUrl": "http://127.0.0.1:8080/v1",
+  "swaps": ["http://127.0.0.1:8080"],
+  "comfyUrl": "",
+  "python": "",
+  "voice": "af_heart",
+  "character": { "word": "", "lora": "", "strength": 1 },
+  "whisper": "",
+  "macUrl": ""
+}

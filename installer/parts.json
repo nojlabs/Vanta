@@ -1,0 +1,12 @@
+{
+  "about": "Everything the installer may download. The first three are pinned to one exact version, size and SHA-256, and refused if they differ. Strata gets its engine and the model itself: the engine from its signed list for this release, the model checked against the SHA-256 built into this Strata version.",
+  "node": { "version": "26.15.1", "url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip", "size": 41382715, "sha256": "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e", "what": "Node.js, which runs Vanta", "license": "MIT", "home": "https://nodejs.org" },
+  "swap": { "version": "285", "files": [{ "url": "https://github.com/mostlygeek/llama-swap/releases/download/v285/llama-swap_285_windows_amd64.zip", "size": 25447624, "sha256": "58d7b1c8b2942c3ceec7cd4fb7b65cd89a6f98ba8410178909cb9a5943db2f06" }], "what": "llama-swap, which starts and stops Strata", "license": "MIT", "home": "https://github.com/mostlygeek/llama-swap" },
+  "strata": { "version": "0.1.98", "release": "0.2.46", "files": [{ "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.46/strata-control-0.1.98-windows-x86_64.zip", "size": 64410025, "sha256": "2e791a93431cc63b0ec6ae7f0000eda752fc2c90f51806f9952f215c674469d8" }], "feed": "https://github.com/Niko1221/Strata/releases/download/v0.2.46", "engine": 698015380, "driver": 580.65, "cap": 7.5, "card": 5900, "ram": 15000,
+    "what": "Strata, which runs the chat model", "license": "MIT, with NVIDIA's CUDA files under NVIDIA's own terms", "home": "https://github.com/Niko1221/Strata" },
+  "models": [
+    { "id": "qwen4-ultra", "build": "Ultra", "name": "Qwen4 35B Ultra", "about": "closest to the original model", "card": 30700, "ram": 30000, "best": 30700, "size": 40866952160, "license": "Apache 2.0", "home": "https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata" },
+    { "id": "qwen4-balanced", "build": "Balanced", "name": "Qwen4 35B Balanced", "about": "better answers, slower on cards under 24 GB", "card": 11500, "ram": 60000, "best": 22500, "size": 37658309600, "license": "Apache 2.0", "home": "https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata" },
+    { "id": "qwen4-compact", "build": "Compact", "name": "Qwen4 35B Compact", "about": "the smallest and fastest, gives up some quality", "card": 5900, "ram": 15000, "best": 5900, "size": 28051256304, "license": "Apache 2.0", "home": "https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata" }
+  ]
+}

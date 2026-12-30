@@ -1,0 +1,7 @@
+local/
+parts/
+models/
+*.part
+*.log
+*.key.*
+test-run-*/

@@ -1,0 +1,55 @@
+# Setting up Vanta
+
+## 1. On the Windows PC
+
+1. Unpack the ZIP and double-click **Install Vanta.bat**.
+   Windows may say it doesn't know this file. That's normal for a small private project. Only go on if you got it from the friend who invited you: press **More info**, then **Run anyway**.
+2. Press Enter to accept the folder it suggests, or type another one, like `D:\Vanta`.
+3. Read the plan. If Strata can't run on your PC, it says why and stops here. Type `yes` to start, or anything else to stop. The model is the big part. If your internet drops, start the installer again and it goes on where it stopped.
+4. Last comes the **speed test**. It tries the chat model with different settings and measures which ones answer fastest on your PC, and only tries settings that can't change the answers. It tells you how long it takes, usually about 10 to 20 minutes. Close games and other heavy programs first, or the result may be unclear. Type `yes` to run it, or press Enter to skip it. When it's done, it shows the result and asks before using the new settings.
+   To run it later, or to go back to the standard settings, open **Find fastest settings.bat** in Vanta's folder.
+5. Open **Vanta** from your desktop. A window opens, and then the page. Type the 8 numbers from the window.
+
+Keep that window open while you use Vanta. Closing it turns Vanta off. The first answer takes longer, because the model has to load.
+
+Want to look first? Open PowerShell in the unpacked folder and run this. It shows what fits your PC, the sizes and every step. It downloads and installs nothing, and the folder it asks for is only for showing the plan:
+
+```powershell
+& '.\Install Vanta.bat' -DryRun
+```
+
+## 2. On your Mac, phone or iPad (optional)
+
+This uses [Tailscale](https://tailscale.com/download), a private network between your own devices. Use your own account, not a friend's.
+
+1. Install Tailscale on the PC and sign in.
+2. In Vanta's folder on the PC, double-click **Connect my devices.bat** and type `yes`. It shows your own address. If Tailscale shows a link about HTTPS, open it, allow it, and start this again.
+3. Close Vanta's window on the PC and open it again.
+4. Install Tailscale on the other device and sign in to the **same account**.
+5. Open your address there:
+   - **Mac:** in Safari, then **File**, **Add to Dock**.
+   - **iPhone or iPad:** in Safari, then **Share**, **Add to Home Screen**. Open Vanta from that icon.
+6. Tap **Ask to join**, then allow the device on the PC in Vanta under **Settings**, **Devices**.
+
+To undo it, open PowerShell in Vanta's folder and run:
+
+```powershell
+& '.\Connect my devices.bat' --off
+```
+
+## Good to know
+
+- **Updating:** download the new ZIP and run its installer with the same folder. Your chats, settings and model stay.
+- **Trying another model:** run the installer again and pick another one from the list. The earlier one stays in the `models` folder until you delete it.
+- **Your private things** are in the `local` folder inside Vanta's folder. Don't send that folder to anyone.
+- **Removing it:** if you connected devices, undo that first. Then close Vanta and delete its folder and the desktop shortcut. That also deletes your chats.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| No NVIDIA graphics card was found, or its driver is too old | Install the newest driver from nvidia.com/drivers, restart, try again |
+| Strata can't run on this PC | Vanta needs an NVIDIA RTX card, 20 series or newer, with 6 GB, and 16 GB of memory. There's no way around that |
+| Strata needs Microsoft's Visual C++ files | Install them from the link it shows, then start the installer again |
+| Can't reach your PC | Is the PC awake, Vanta's window open and Tailscale connected on both? |
+| Answers are slow, or it runs out of memory | Close games and other heavy programs. Then use **Find fastest settings.bat**, or pick a smaller model |
