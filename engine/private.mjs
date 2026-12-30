@@ -1,0 +1,2 @@
+/** Names that look private: passwords and keys. Vanta's own folder isn't one of them, but its key files are. Opening one always asks the person first, in chats (addons/places.ts) and in the Files panel (app/files.mjs). */
+export const PRIVATE = /passw|secret|(?<!special_|added_)token(?!i[sz])|credential|wallet|cookie|login data|private|api[ _-]?key|\bkeys?\b|_key|\.(env|pem|key|kdbx|ppk|pfx|p12)\b|id_(rsa|ed25519)|[\\/]\.(ssh|aws|gnupg)\b/i;

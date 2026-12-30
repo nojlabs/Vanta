@@ -1,5 +1,5 @@
 {
- "version": "1.1",
+ "version": "1.2",
  "page": "https://github.com/nojlabs/vanta",
  "from": "https://raw.githubusercontent.com/nojlabs/vanta/updates",
  "keys": [
@@ -16,6 +16,7 @@
   "app/app.js",
   "app/app.webmanifest",
   "app/bring.mjs",
+  "app/files.mjs",
   "app/gate.js",
   "app/icon.png",
   "app/index.html",
@@ -36,6 +37,7 @@
   "engine/gpu.mjs",
   "engine/here.mjs",
   "engine/photo.mjs",
+  "engine/private.mjs",
   "engine/type.mjs",
   "engine/web.mjs",
   "installer/install.ps1",

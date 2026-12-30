@@ -117,7 +117,7 @@ export function planText({ pc, card, model, slow, normal }, to, parts = PARTS) {
 export async function speedTest({ strata, model, say, ask, tuner, stop, signal }) {
   const config = strata.models[model.id], T = tuner || await import(pathToFileURL(path.join(ROOT, 'tools', 'tune.mjs')).href), how = { exact: true };
   let p; try { p = await T.plan(strata, config, how); } catch (e) { say(`\nThe speed test can’t run now: ${e.message}\nVanta works without it. Try later with "Find fastest settings.bat" in Vanta’s folder.`); return null; }
-  if (!p.tries.length) { say('\nSpeed test: Strata knows no other settings worth trying on this PC, so there’s nothing to do.'); return null; }
+  if (!p.tries.length) { say(`\nSpeed test: ${p.why || 'Strata knows no other settings worth trying on this PC, so there’s nothing to do.'}`); return null; }
   say(`\nSpeed test: make Vanta as fast as this PC allows\n  What it does: Strata starts the chat model several times, each time with different settings, and measures how fast it answers. It only tries settings that can’t change the answers.\n  How long: about ${Math.max(1, Math.round(p.minutes))} minutes.\n  Meanwhile: close games and other heavy programs. The PC may feel slow.\n  It downloads nothing, and asks you before it changes any setting. To stop early, press Ctrl+C.`);
   if (!(await ask('Run it now? Type yes, or press Enter to skip: '))) { say('Skipped. You can run it any time with "Find fastest settings.bat" in Vanta’s folder.'); return null; }
   for (const c of tuner ? [] : look(ROOT).cards) if (c.total - c.free > 2500) say(`  Note: other programs are using ${((c.total - c.free) / 1024).toFixed(1)} GB of your ${c.name}, so the result may be off. Another copy of Vanta counts too.`);

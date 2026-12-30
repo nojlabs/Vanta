@@ -45,7 +45,7 @@ Vanta looks once a day for a newer version here on GitHub and asks before it ins
 
 ## What's in it
 
-Chats with a local model, looking at pictures you send, web search, files and commands on your PC (it asks before changing anything), folders, memory and a queue.
+Chats with a local model, looking at pictures you send, web search, files and commands on your PC (it asks before changing anything), a **Files** panel to look through your PC, folders, memory, a queue, and a text size for each device.
 
 Making pictures and videos isn't in this version yet.
 
@@ -54,5 +54,6 @@ Making pictures and videos isn't in this version yet.
 - `app/` is the server and page, `engine/` runs one chat and its tools, `installer/` sets everything up, `tools/` has the speed test and other tests.
 - `local/`, `parts/` and `models/` only exist on an installed PC. **Never share `local/`**: it holds chats, keys and settings.
 - `installer/parts.json` lists what it downloads. Strata's engine and model come from Strata's own signed list and are checked by Strata.
+- The speed test works with any Strata model listed under `strata.models` in `local/config.json`: its id from `local/models.json`, and the path of its run settings. With more than one it asks which.
 - Tests: `node tools/install-test.mjs <path to llama-swap.exe>` and `node tools/tune-test.mjs`. Neither uses the graphics card.
 - The Mac version is on the `mac` branch.
