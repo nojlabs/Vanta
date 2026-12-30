@@ -1,5 +1,6 @@
 // Who may open Vanta. Every device is approved once, and phones also have a lock (Face ID or a passcode).
 // Only scrambled (hashed) copies of device keys and passcodes are kept. The lock is checked here, not on the phone.
+import { inOurWords } from "../engine/host.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash, createPublicKey, randomBytes, randomInt, scryptSync, timingSafeEqual, verify } from "node:crypto";
@@ -61,7 +62,7 @@ export function makeLock({ folder, port, origin, changed }) {
     "GET /api/me": (d) => ({ data: state(d) }),
     "POST /api/join": (d, b) => {
       if (d) return { data: state(d) };
-      if (!devices.length) fail("Set up your first device with the code on the PC.");
+      if (!devices.length) fail(inOurWords("Set up your first device with the code on the PC."));
       tidy(); if (waiting.size >= 5) fail("Too many devices are asking. Try again in a few minutes.", 429);
       const n = make(b.name); n.d.code = String(randomInt(1e6)).padStart(6, "0"); waiting.set(n.d.id, n.d); changed();
       return { data: state(n.d), cookie: cookie(n.d.id, n.secret) };

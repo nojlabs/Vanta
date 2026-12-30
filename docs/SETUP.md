@@ -1,5 +1,7 @@
 # Setting up Vanta
 
+On a Mac as the main computer? Go to [On a Mac](#on-a-mac).
+
 ## 1. On the Windows PC
 
 1. Unpack the ZIP and double-click **Install Vanta.bat**.
@@ -38,6 +40,21 @@ To undo it, open PowerShell in Vanta's folder and run:
 & '.\Connect my devices.bat' --off
 ```
 
+## On a Mac
+
+1. Open **Terminal** and paste the line from the [front page](../README.md#2-install-it). If you have Vanta's folder already, this does the same, with the right path: `bash ~/Downloads/vanta-mac/installer/mac/install.sh`
+2. It says what it needs first (Node, 58 MB) and asks. macOS may also ask if Terminal may open your Downloads or Desktop folder. Allow it, or it can't put Vanta on your desktop.
+3. The installer opens in your browser. Keep the Terminal window open until it's done. Choose the folder and the chat model, read the plan, and press **Install**. If it stops, start it again and it goes on where it was.
+4. Keep the Mac plugged in and open meanwhile.
+5. The **speed test** at the end is the same as on Windows. Later: **Find fastest settings.command** in Vanta's folder.
+6. Press **Open Vanta** and type the 8 numbers from its window. Next time, open **Vanta** from your desktop. Closing its window turns Vanta off.
+
+- **Folder:** not in Desktop or Documents. iCloud can move files away from there while they're in use.
+- **Your phone, iPad or another Mac:** install Tailscale on this Mac, then open **Connect my devices.command** in Vanta's folder and follow the steps under 2 above.
+- **Only looking:** add `--dry` to the line from step 1 (`bash ~/Downloads/vanta-mac/installer/mac/install.sh --dry`). It shows the plan and installs nothing.
+- **Drafting is off:** Strata has a faster way of answering that can stop the chat model on Macs right now. Vanta leaves it off until Strata fixes it.
+- **Removing it:** close Vanta, then delete its folder and **Vanta.command** on your desktop. That also deletes your chats. If you connected devices, undo that first with `bash ~/Vanta/installer/mac/connect.sh --off`.
+
 ## Good to know
 
 - **Updating:** once a day Vanta asks its GitHub page whether there's a newer version. If there is, **Update available** shows in the sidebar. Open Vanta on the PC, press it, then press **Update**. Your chats, settings and model stay. If the new version doesn't start, Vanta puts the old one back by itself. You can turn the daily look off, or go back to the version before, in **Settings**, **Updates**.
@@ -53,5 +70,7 @@ To undo it, open PowerShell in Vanta's folder and run:
 | No NVIDIA graphics card was found, or its driver is too old | Install the newest driver from nvidia.com/drivers, restart, try again |
 | Strata can't run on this PC | Vanta needs an NVIDIA RTX card, 20 series or newer, with 6 GB, and 16 GB of memory. There's no way around that |
 | Strata needs Microsoft's Visual C++ files | Install them from the link it shows, then start the installer again |
+| Mac: the chat model stops in the middle of an answer | Send it again. If it keeps happening, close other programs, or run the installer again and pick a smaller model |
+| Mac: the first answer takes minutes | On macOS 15 that's normal for long messages. macOS 26 or newer is much faster |
 | Can't reach your PC | Is the PC awake, Vanta's window open and Tailscale connected on both? |
 | Answers are slow, or it runs out of memory | Close games and other heavy programs. Then use **Find fastest settings.bat**, or pick a smaller model |

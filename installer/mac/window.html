@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Install Vanta</title><link rel="icon" href="/icon.png">
+<style>
+@font-face{font-family:Inter;src:url(/inter.woff2);font-weight:100 900}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#141312;color:#efedea;font:15px/1.5 Inter,-apple-system,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}
+main{width:min(720px,100%);min-height:min(580px,calc(100vh - 48px));display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600;margin-bottom:24px}header img{width:40px;height:40px;border-radius:10px}
+section{flex:1}h1{font-size:25px;line-height:1.25;font-weight:600;margin:0 0 8px;text-wrap:balance}p{margin:0}.dim{color:#a29e98}
+.card{background:#201f1d;border-radius:12px;padding:16px 18px;margin-top:14px}.card b{font-weight:600}.text{white-space:pre-wrap;overflow-wrap:anywhere}
+.row{display:flex;gap:10px;margin:10px 0 6px}.row input{flex:1;min-width:0;background:#141312;color:inherit;border:1px solid #45413d;border-radius:9px;padding:9px 12px;font:inherit}
+button{font:inherit;color:#efedea;background:#2e2b29;border:0;border-radius:9px;padding:10px 18px;cursor:pointer;min-height:42px}button:hover{background:#393633}button.main{background:#efedea;color:#141312;font-weight:600}button.main:hover{background:#fff}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid #a29e98;outline-offset:2px}
+footer{display:flex;gap:10px;margin-top:24px}#third{margin-right:auto}footer{justify-content:flex-end}
+label.pick{display:flex;gap:16px;align-items:center;background:#201f1d;border:1.5px solid #201f1d;border-radius:12px;padding:12px 18px;margin-top:8px;cursor:pointer}label.pick:hover{background:#272523}label.pick:has(:checked){border-color:#efedea}label.pick:has(:focus-visible){outline:2px solid #a29e98;outline-offset:2px}label.pick input{position:absolute;opacity:0}label.pick span{flex:1}label.pick small{display:block;font-size:14px;color:#a29e98}
+.top{display:flex;justify-content:space-between;font-weight:600;gap:12px}.num{font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:#393633;margin:12px 0 10px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#efedea;border-radius:4px}.bar.wait i{width:30%;animation:go 1.6s ease-in-out infinite alternate}@keyframes go{to{margin-left:70%}}@media(prefers-reduced-motion:reduce){.bar.wait i{animation:none;width:100%;opacity:.4}}
+details{margin-top:16px;color:#a29e98}summary{cursor:pointer}pre{background:#0c0b0b;border-radius:9px;padding:12px;height:190px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,Menlo,monospace}
+</style></head><body><main><header><img src="/icon.png" alt="">Vanta</header>
+<section id="Start" hidden><h1>Install Vanta</h1><p class="dim">A private chat app. The chat model runs on this Mac, and your chats stay here.</p><div class="card"><b>Your Mac</b><p class="dim" id="mac">Looking at your Mac</p></div>
+ <div class="card"><b id="where">Where it goes</b><div class="row"><input id="folder" aria-labelledby="where" spellcheck="false" autocomplete="off"><button id="browse">Choose folder</button></div><p class="dim" id="note" aria-live="polite">&nbsp;</p></div></section>
+<section id="Model" hidden><h1>Choose the chat model</h1><p class="dim" id="modelNote"></p><div id="models" role="radiogroup" aria-label="Chat models"></div></section>
+<section id="Plan" hidden><h1>Ready to install</h1><div class="card text" id="plan"></div><p class="dim" id="planNote" style="margin-top:12px"></p></section>
+<section id="Work" hidden><h1 id="workTitle">Installing</h1><p class="dim" id="workNote">You can keep using your Mac, but keep it plugged in and awake. If it stops, start it again and it goes on where it was.</p><div class="card"><div class="top"><span id="stage" aria-live="polite">Starting</span><span id="percent" class="num"></span></div><div class="bar wait" id="bar" role="progressbar" aria-label="Progress"><i></i></div><p class="dim num" id="amount">&nbsp;</p></div><details><summary>Details</summary><pre id="log" tabindex="0"></pre></details></section>
+<section id="Ask" hidden><h1 id="askTitle"></h1><div class="card text" id="askText"></div></section>
+<section id="Done" hidden><h1>Vanta is ready</h1><p id="doneText"></p><div class="card text dim" id="doneTest"></div></section>
+<section id="Fault" hidden><h1 id="faultTitle">It stopped</h1><div class="card text" id="faultText"></div></section>
+<section id="Stop" hidden><h1>Stop installing?</h1><p>What it already downloaded is kept. Start the installer again and it goes on from there.</p></section>
+<section id="Bye" hidden><h1 id="byeText">You can close this page</h1></section>
+<footer><button id="third" hidden></button><button id="other" hidden></button><button id="next" class="main" hidden></button></footer></main>
+<script>
+const $ = (id) => document.getElementById(id), KEY = location.pathname.slice(1), S = { page: '', from: 0, on: false };
+async function api(what, b = {}) { let r; try { r = await fetch('/do/' + what, { method: 'POST', headers: { 'X-Key': KEY }, body: JSON.stringify(b) }); } catch { throw new Error('The installer’s Terminal window was closed. Start the installer again, it goes on where it was.'); } const j = await r.json(); if (j.error) throw new Error(j.error); return j; }
+const GB = (n) => (n / 1e9).toFixed(1) + ' GB', B = {};
+function show(page, next, other, third) { for (const s of document.querySelectorAll('section')) s.hidden = s.id !== page; S.page = page; for (const [k, v] of Object.entries({ next, other, third })) { B[k] = v?.[1]; $(k).hidden = !v; $(k).disabled = false; if (v) $(k).textContent = v[0]; } }
+for (const k of ['next', 'other', 'third']) $(k).onclick = async () => { $(k).disabled = true; try { await B[k]?.(); } catch (e) { fault(e.message, S.model ? plan : start); } finally { $(k).disabled = k === 'next' && S.page === 'Start' ? !S.fine : k === 'next' && S.page === 'Plan' ? !S.room : false; } };
+function fault(text, again, title = 'It stopped') { S.on = false; $('faultTitle').textContent = title; $('faultText').textContent = text; show('Fault', ['Close', bye], again && ['Try again', again]); }
+async function bye() { show('Bye'); await api('close').catch(() => {}); }
+
+let typed = 0;
+async function check() { const me = ++typed; let r; try { r = await api('folder', { to: $('folder').value }); } catch (e) { return fault(e.message); } if (me !== typed) return; S.fine = !r.fault; $('note').textContent = r.fault || (r.here ? 'Vanta is already here. This updates it and keeps your chats and settings.' : GB(r.free) + ' free here.'); if (S.page === 'Start') $('next').disabled = !S.fine; }
+function start() { S.model = null; show('Start', ['Next', models]); $('next').disabled = true; check(); }
+$('folder').oninput = () => { $('next').disabled = true; clearTimeout(S.t); S.t = setTimeout(check, 250); };
+$('browse').onclick = async () => { $('browse').disabled = true; try { $('folder').value = (await api('browse', { to: $('folder').value })).to; await check(); } catch (e) { fault(e.message, start); } $('browse').disabled = false; };
+async function models() {
+  S.got = await api('models', { to: $('folder').value }); $('folder').value = S.got.to; $('modelNote').textContent = S.got.note || 'The best one for your Mac is already picked.';
+  $('models').replaceChildren(...S.got.fits.map((m, i) => { const l = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'), s = document.createElement('small'), z = document.createElement('div'); l.className = 'pick'; Object.assign(r, { type: 'radio', name: 'm', value: m.id, checked: !i }); s.textContent = m.about[0].toUpperCase() + m.about.slice(1); t.append(m.name + (i ? '' : ' (best for this Mac)'), s); z.className = 'dim num'; z.textContent = GB(m.size); l.append(r, t, z); return l; }));
+  show('Model', ['Next', plan], ['Back', start]);
+}
+function plan() {
+  const m = S.model = S.got.fits.find((x) => x.id === document.querySelector('[name=m]:checked').value); S.room = S.got.disk >= m.need; $('plan').textContent = m.plan;
+  $('planNote').textContent = S.room ? 'Nothing more is downloaded until you press Install.' : `There isn’t enough room: this needs about ${GB(m.need)} free, and there’s ${GB(S.got.disk)}. Go back and pick another folder or a smaller model.`;
+  show('Plan', ['Install', go], ['Back', () => show('Model', ['Next', plan], ['Back', start])]); $('next').disabled = !S.room;
+}
+async function go() { await api('install', { to: S.got.to, model: S.model.id }); S.from = 0; S.last = ''; S.test = false; $('log').textContent = ''; $('workTitle').textContent = 'Installing'; stage('Starting', true); working(); S.on = true; listen(); }
+const working = () => show('Work', null, ['Stop', sure]);
+function sure() { show('Stop', ['Stop', async () => { S.on = false; await api('stop'); await bye(); }], ['Keep going', working]); }
+function stage(t, force) { if ($('stage').textContent === t && !force) return; $('stage').textContent = t; $('percent').textContent = ''; $('amount').textContent = '\u00a0'; $('bar').className = 'bar wait'; $('bar').firstChild.style.width = ''; $('bar').removeAttribute('aria-valuenow'); S.t0 = 0; }
+function bar(have, size, timed) {
+  if (!(size > 0)) return; const p = Math.min(100, 100 * have / size); $('bar').className = 'bar'; $('bar').firstChild.style.width = p + '%'; $('bar').setAttribute('aria-valuenow', Math.floor(p)); $('percent').textContent = Math.floor(p) + '%'; let left = '';
+  if (timed) { const now = Date.now(); if (!S.t0) { S.t0 = now; S.b0 = have; } else { const sec = (now - S.t0) / 1000, got = have - S.b0; if (sec > 8 && got > 0) { const m = Math.ceil((size - have) / (got / sec) / 60); left = m >= 90 ? `, about ${Math.round(m / 60)} hours left` : m > 1 ? `, about ${m} minutes left` : ', less than a minute left'; } } }
+  $('amount').textContent = size >= 1e9 ? `${GB(have)} of ${GB(size)}${left}` : `${Math.round(have / 1e6)} of ${Math.round(size / 1e6)} MB`;
+}
+function log(t) { const l = $('log'), low = l.scrollTop + l.clientHeight > l.scrollHeight - 30; l.append(t + '\n'); if (low) l.scrollTop = l.scrollHeight; }
+function answer(id, yes, test) { return async () => { await api('answer', { id, yes }); S.test = test; if (test) { $('workTitle').textContent = 'Speed test'; $('workNote').textContent = 'Close other heavy programs. The Mac may feel slow for a while.'; stage('Measuring'); } else stage('Finishing'); show('Work', null, test ? ['Stop the test', async () => { await api('answer', { stop: true }); $('amount').textContent = 'Stopping'; show('Work'); }] : null); }; }
+function hear(e) {
+  if (e.stage) stage(e.stage); if (e.have != null) bar(e.have, e.size, e.timed); if (e.log) log(e.log); if (e.say) { log(e.say); if (e.testing) $('amount').textContent = e.say.trim(); }
+  if (e.ask) { const t = e.ask === 'test'; $('askTitle').textContent = t ? 'Find the fastest settings?' : 'Faster settings found'; $('askText').textContent = e.text; show('Ask', [t ? 'Run the speed test' : 'Use them', answer(e.id, true, t)], [t ? 'Skip' : 'Keep my settings', answer(e.id, false, false)]); }
+  if (e.fault) fault(e.fault, S.model ? plan : start); if (e.finished) finished(e);
+}
+function finished(e) { S.on = false; $('doneText').textContent = 'Press Open Vanta, then type the 8 numbers its window shows.' + (e.icon ? ` Next time, open it with ${e.icon} on your desktop.` : ''); $('doneTest').textContent = e.result; $('doneTest').hidden = !e.result; show('Done', ['Open Vanta', async () => { $('byeText').textContent = 'Vanta is opening. You can close this page'; await api('open'); show('Bye'); }], ['Close', bye], ['Connect my phone or iPad', () => api('connect')]); }
+async function listen() { while (S.on) { try { const r = await api('events', { from: S.from }); S.from = r.from; for (const e of r.events) hear(e); if (r.gone && S.on && !r.events.length) fault('The installer closed before it was done. Try again, everything it already got is kept.', S.model ? plan : start); } catch (e) { if (S.on) fault(e.message); } await new Promise((ok) => setTimeout(ok, 300)); } }
+(async () => { show('Start'); try { const r = await api('start'); $('mac').textContent = r.mac; $('folder').value = r.folder; if (r.done) return finished(r.done); if (r.fault) return fault(r.fault, null, 'Vanta can’t run on this Mac'); if (r.working) { working(); S.on = true; return listen(); } start(); } catch (e) { fault(e.message); } })();
+</script></body></html>

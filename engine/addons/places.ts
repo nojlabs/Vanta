@@ -1,11 +1,12 @@
 /**
  * Vanta's file and command tools.
  * Each chat is set to This Mac or This PC. Files and commands go to that computer through its own Open Terminal,
- * or, for This PC, straight from here when no Open Terminal is set up. Looking at files runs without asking. Changing files, running
+ * or, for the computer Vanta runs on, straight from here when no Open Terminal is set up. Looking at files runs without asking. Changing files, running
  * commands and anything with a private-looking name asks first, and so do web searches once a chat has used files.
  */
 import { Type } from "../type.mjs";
 import { here as thisOne } from "../here.mjs";
+import { HOST } from "../host.mjs";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -13,7 +14,7 @@ const SETTINGS = process.env.VANTA_SETTINGS_FILE || "";
 const KEYS = process.env.VANTA_KEYS_FOLDER || ""; // pc.key.json and mac.key.json: address and key
 const OWN_TOOLS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 const WEB = /^(web_search|source_check|fetch_content|code_search|get_search_content)$|claude/;
-const PRIVATE = /[\\/]\.?vanta(?:-fresh)?(?![\w-])|passw|secret|token|credential|wallet|cookie|login data|private|api[ _-]?key|\bkeys?\b|_key|\.(env|pem|key|kdbx|ppk|pfx|p12)\b|id_(rsa|ed25519)|[\\/]\.(ssh|aws|gnupg)\b/i;
+const PRIVATE = /[\\/]\.?vanta(?:-fresh)?(?![\w-])|passw|secret|token|credential|wallet|cookie|login data|private|api[ _-]?key|\bkeys?\b|_key|\.(env|pem|key|kdbx|ppk|pfx|p12)\b|id_(rsa|ed25519)|[\\/]\.(ssh|aws|gnupg)\b|[\\/]library[\\/](keychains|mail|messages|safari|accounts)\b/i;
 const PICTURES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
 const LIMIT = 12000;
 
@@ -32,7 +33,7 @@ const PLACES: Place[] = [
 const awake = new Map<string, number>(); // when each computer last answered
 async function call(place: Place, route: string, o: { query?: Record<string, any>; body?: any; form?: FormData; method?: string; signal?: AbortSignal; ms?: number } = {}) {
 	const { url, key } = json(path.join(KEYS, `${place.id}.key.json`));
-	if (place.id === "pc" && !key) return thisOne(route, { ...o, query: Object.fromEntries(Object.entries(o.query ?? {}).filter(([, v]) => v !== undefined)) });
+	if (place.id === HOST && !key) return thisOne(route, { ...o, query: Object.fromEntries(Object.entries(o.query ?? {}).filter(([, v]) => v !== undefined)) });
 	if (!url || !key) throw new Error(`This ${place.short} isn't connected yet. It can be added in Vanta's settings.`);
 	const send = async (to: URL, init: any, ms: number, first = false) => {
 		const time = AbortSignal.timeout(ms);
@@ -239,12 +240,12 @@ function toolsFor(place: Place): any[] {
 ];
 }
 
-const TOOLS = PLACES.map((place) => ({ place, tools: toolsFor(place) }));
+const TOOLS = PLACES.filter((p) => HOST === "pc" || p.id === "mac").map((place) => ({ place, tools: toolsFor(place) }));
 const NAMES = new Set(TOOLS.flatMap((x) => x.tools.map((t) => t.name)));
 
 export default function (pi: any) {
-	/** The computer picked for this chat. Chats without a choice are This PC. */
-	const here = (ctx: any) => TOOLS.find((x) => x.place.id === (json(SETTINGS).places?.[ctx.sessionManager.getSessionId()] === "mac" ? "mac" : "pc"))!;
+	/** The computer picked for this chat. Chats without a choice use the one Vanta runs on. */
+	const here = (ctx: any) => TOOLS.find((x) => x.place.id === (json(SETTINGS).places?.[ctx.sessionManager.getSessionId()] === "mac" ? "mac" : HOST))!;
 	for (const { place, tools } of TOOLS) for (const { run, ...t } of tools) {
 		pi.registerTool({ ...t, label: t.name, defaultActive: false, execute: (_id: string, a: any, signal: any, _up: any, ctx: any) => {
 			// The choice can't be worked around by calling the other computer's tools.

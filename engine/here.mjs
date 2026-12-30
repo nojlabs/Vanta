@@ -6,7 +6,8 @@ import path from "node:path";
 import os from "node:os";
 import { spawn, execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-const full = (p) => path.resolve(os.homedir(), String(p || ".").replace(/^~(?=[\\/]|$)/, os.homedir())), jobs = new Map(), SKIP = new Set(["node_modules", ".git", "$RECYCLE.BIN", "System Volume Information"]);
+import { MAC } from "./host.mjs";
+const full = (p) => path.resolve(os.homedir(), String(p || ".").replace(/^~(?=[\\/]|$)/, os.homedir())), jobs = new Map(), SKIP = new Set(["node_modules", ".git", "$RECYCLE.BIN", "System Volume Information", ...(MAC ? ["Library", ".Trash"] : [])]); // a Mac's Library is other apps' own data
 const like = (g) => new RegExp(`^${String(g).replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*+/g, ".*").replace(/\?/g, ".")}$`, "i");
 async function* walk(dir, signal, depth = 0) { signal?.throwIfAborted(); let l; try { l = await fsp.readdir(dir, { withFileTypes: true }); } catch { return; } for (const e of l) { const p = path.join(dir, e.name); yield [p, e]; if (e.isDirectory() && depth < 12 && !SKIP.has(e.name)) yield* walk(p, signal, depth + 1); } }
 const words = (b) => { const t = b[0] === 0xff && b[1] === 0xfe ? b.toString("utf16le") : b.toString("utf8"); if (t.slice(0, 4000).includes("\0")) throw new Error("That file isn't text."); return t.replace(/^\uFEFF/, ""); };
@@ -34,7 +35,7 @@ const end = (j) => new Promise((ok) => { if (j.status !== "running") return ok()
 export async function here(route, { query = {}, body, form, method, signal } = {}) {
   const job = /^\/execute\/([\w-]+)(\/status)?$/.exec(route); let r;
   if (job) { const j = jobs.get(job[1]); if (!j) throw new Error("That command isn't there anymore."); if (method === "DELETE") { await end(j); r = {}; } else { const from = Number(query.offset) || 0; if (j.status === "running" && j.out.length <= from) await new Promise((ok, no) => { const t = setTimeout(ok, (query.wait || 0) * 1000); j.wake.push(() => { clearTimeout(t); ok(); }); signal?.addEventListener("abort", () => { clearTimeout(t); no(new Error("Stopped.")); }, { once: true }); }); r = { status: j.status, exit_code: j.code, output: j.out.slice(from), next_offset: j.out.length }; } }
-  else { if (!Object.hasOwn(does, route)) throw new Error("Not found."); try { r = await does[route](query, body || form, signal); } catch (e) { throw new Error(e.code === "ENOENT" ? "That isn't there." : e.code === "EACCES" || e.code === "EPERM" ? "Windows doesn't allow that." : e.message); } }
+  else { if (!Object.hasOwn(does, route)) throw new Error("Not found."); try { r = await does[route](query, body || form, signal); } catch (e) { throw new Error(e.code === "ENOENT" ? "That isn't there." : e.code === "EACCES" || e.code === "EPERM" ? MAC ? "macOS doesn't allow that. The person can allow Terminal under System Settings, Privacy & Security, Files and Folders." : "Windows doesn't allow that." : e.message); } }
   return r instanceof Response ? r : Response.json(r);
 }
 process.on("exit", () => { for (const j of jobs.values()) if (j.status === "running") try { j.child.kill(); } catch {} });

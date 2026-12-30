@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash, createPublicKey, sign, verify } from "node:crypto";
 import { gunzipSync } from "node:zlib";
+import { BOX, MAC } from "../engine/host.mjs";
 
 const MARK = "vanta-update\n", MOST = 20 * 1024 * 1024, SMALL = 64 * 1024;
 export const load = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
@@ -31,6 +32,8 @@ export function open(text, keys) {
   const a = JSON.parse(j.body); if (!VERSION.test(a.version) || !/^[0-9a-f]{64}$/.test(a.sha256) || !(a.size > 0 && a.size <= MOST)) throw new Error("The update note can't be read.");
   return a;
 }
+/** Windows and Mac get the same update, but their big parts differ. Each one only looks at its own list. */
+export const PARTS_FILE = MAC ? "mac-parts.json" : "parts.json";
 /** The files of an update, by name. Everything is checked before anything is written. */
 export function unpack(about, packed) {
   if (packed.length !== about.size || createHash("sha256").update(packed).digest("hex") !== about.sha256) throw new Error("The download isn't the file it should be, so it wasn't used.");
@@ -42,7 +45,7 @@ export function unpack(about, packed) {
 }
 
 async function get(url, most) {
-  let r; try { r = await fetch(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(most > SMALL ? 180000 : 15000) }); } catch { throw new Error("Can't reach GitHub. Check that this PC is online."); }
+  let r; try { r = await fetch(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(most > SMALL ? 180000 : 15000) }); } catch { throw new Error(`Can't reach GitHub. Check that this ${BOX} is online.`); }
   if (r.status === 404) return null; if (!r.ok) throw new Error(`GitHub answered with error ${r.status}. Try again later.`);
   const all = []; let n = 0; try { for await (const d of r.body) { n += d.length; if (n > most) break; all.push(d); } } catch { throw new Error("The connection stopped early. Try again."); }
   if (n > most) throw new Error("The update is bigger than it should be, so it wasn't used."); return Buffer.concat(all);
@@ -53,6 +56,7 @@ export function makeUpdate({ root, data, port, on, blocked, leave, tell, log }) 
   const mine = load(path.join(root, "app", "version.json")), dir = path.join(data, "update"), file = (n) => path.join(dir, n);
   // A copy somebody works on (with git) isn't updated, and neither is one that wasn't started by start.mjs, because nothing would start it again.
   const able = !!(mine?.version && mine.keys?.length && mine.from && process.send && !fs.existsSync(path.join(root, ".git")));
+  const big = () => partsOf(load(path.join(root, "installer", PARTS_FILE)));
   let next = null, raw = "", checked = 0, trouble = "", busy = null, going = false;
   const seen = () => load(file("seen.json")) || {}, last = () => load(file("last.json")), before = () => { const b = load(file("before/list.json")); return b?.to === mine?.version ? b.from : null; };
   const state = (here) => ({ version: mine?.version || null, able, here, next: next && { version: next.version, notes: next.notes, size: next.size, byHand: next.byHand }, quiet: !!next && seen().skip === next.version, checked, trouble, last: last(), before: able ? before() : null, page: mine?.page || null, going });
@@ -61,7 +65,7 @@ export function makeUpdate({ root, data, port, on, blocked, leave, tell, log }) 
       try {
         const t = await get(`${mine.from}/update.json`, SMALL); trouble = ""; checked = Date.now(); if (!t) { next = null; return; }
         const a = open(t.toString("utf8"), mine.keys); if (!newer(a.version, mine.version)) { next = null; return; }
-        raw = t.toString("utf8"); next = { ...a, notes: (Array.isArray(a.notes) ? a.notes : []).map((x) => String(x).slice(0, 300)).slice(0, 12), byHand: a.parts !== partsOf(load(path.join(root, "installer", "parts.json"))) };
+        raw = t.toString("utf8"); next = { ...a, notes: (Array.isArray(a.notes) ? a.notes : []).map((x) => String(x).slice(0, 300)).slice(0, 12), byHand: MAC ? !!a.macParts && a.macParts !== big() : a.parts !== big() };
       } catch (e) { trouble = e.message; log("updates:", e.message); } finally { busy = null; tell({ type: "update" }); }
     })());
   }
@@ -72,7 +76,9 @@ export function makeUpdate({ root, data, port, on, blocked, leave, tell, log }) 
     const about = next, note = raw; going = true;
     try {
       const packed = await get(`${mine.from}/vanta-${about.version}.gz`, about.size); if (!packed) throw new Error("The update isn't there yet. Try again later.");
-      unpack(about, packed); going = false; mayGo(); // it can have got busy during the download
+      const files = unpack(about, packed); let parts = null; try { parts = JSON.parse(files.get(`installer/${PARTS_FILE}`).toString("utf8")); } catch {}
+      if (MAC && partsOf(parts) !== big()) { if (next) next.byHand = true; tell({ type: "update" }); throw new Error("This one needs the installer. Download it from Vanta's page."); } // the note may only speak about Windows
+      going = false; mayGo(); // it can have got busy during the download
       fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file("next.gz"), packed); fs.writeFileSync(file("next.json"), note);
     } catch (e) { going = false; throw e; }
     restart("update");
@@ -81,7 +87,7 @@ export function makeUpdate({ root, data, port, on, blocked, leave, tell, log }) 
   const isHere = (req) => req.headers.host === `localhost:${port}` && !Object.keys(req.headers).some((h) => /^(x-forwarded-|forwarded$|tailscale-|x-real-ip|via$)/.test(h));
   async function web(req, b) {
     const here = isHere(req); if (!b) return state(here);
-    if (!able) throw new Error("This copy of Vanta can't update itself."); if (!here) throw Object.assign(new Error("Open Vanta on the PC itself to do this."), { code: 403 });
+    if (!able) throw new Error("This copy of Vanta can't update itself."); if (!here) throw Object.assign(new Error(`Open Vanta on the ${BOX} itself to do this.`), { code: 403 });
     if (b.do === "check") await check(); else if (b.do === "skip") { keep(file("seen.json"), { skip: String(b.version || "") }); tell({ type: "update" }); }
     else if (b.do === "go") await go(String(b.version || "")); else if (b.do === "back") { if (!before()) throw new Error("There's no earlier version to go back to."); mayGo(); restart("back"); } else throw new Error("Not found.");
     return state(here);

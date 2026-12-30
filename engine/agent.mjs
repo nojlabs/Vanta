@@ -1,6 +1,7 @@
 // The engine for one chat. The app starts it and they talk in lines of JSON. It keeps the chat in a file, asks the model
 // (Strata, or any other OpenAI-style server), runs the tools it calls, and sums up old messages when the chat is full.
 // The chat files have the same shape pi uses, so older chats open here too. No packages to install.
+import { BOX } from "./host.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID, randomBytes } from "node:crypto";
@@ -103,7 +104,7 @@ async function request(messages, { signal, plain, max } = {}) {
   if (max) body.max_tokens = max; if (!plain) { const l = toolList(); if (l.length) body.tools = l; for (const r of await tell("before_provider_request", { payload: body })) if (r) body = r; }
   await takeCard(model.baseUrl, model.id, signal, (t) => ctx.ui.setStatus("chat-model", t)); no(signal);
   const post = () => fetch(`${model.baseUrl.replace(/\/+$/, "")}/chat/completions`, { method: "POST", signal, headers: { "Content-Type": "application/json", ...(keyOf(model) ? { Authorization: `Bearer ${keyOf(model)}` } : {}) }, body: JSON.stringify(body) });
-  let r; for (let i = 0; ; i++) try { r = await post(); if (r.status >= 502 && i < 2) { await r.text(); throw new Error("busy"); } break; } catch (e) { no(signal); if (i >= 2) throw new Error(e.cause?.code === "ECONNREFUSED" ? `The engine for ${model.name} isn't running on the PC.` : `The engine for ${model.name} didn't answer.`); await new Promise((ok) => setTimeout(ok, 1500 * (i + 1))); }
+  let r; for (let i = 0; ; i++) try { r = await post(); if (r.status >= 502 && i < 2) { await r.text(); throw new Error("busy"); } break; } catch (e) { no(signal); if (i >= 2) throw new Error(e.cause?.code === "ECONNREFUSED" ? `The engine for ${model.name} isn't running on the ${BOX}.` : `The engine for ${model.name} didn't answer.`); await new Promise((ok) => setTimeout(ok, 1500 * (i + 1))); }
   if (!r.ok) { const t = await r.text(); let why = t; try { const j = JSON.parse(t); why = j.error?.message || j.error || t; } catch {} throw new Error(words(typeof why === "string" ? why : JSON.stringify(why), 600)); } return r;
 }
 /** Reads the answer as it's written. each(kind, text) gets every bit of it. */

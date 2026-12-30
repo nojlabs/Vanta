@@ -2,12 +2,12 @@
 // Safe to run again: finished downloads are kept, and chats and settings in "local" are never replaced.
 //   node installer/setup.mjs --to D:\Vanta [--dry] [--yes]
 import fs from 'node:fs'; import fsp from 'node:fs/promises'; import os from 'node:os'; import path from 'node:path'; import net from 'node:net';
-import { spawn, spawnSync } from 'node:child_process'; import { createHash, randomUUID } from 'node:crypto'; import { createInterface } from 'node:readline/promises'; import { pathToFileURL } from 'node:url';
+import { spawn, spawnSync } from 'node:child_process'; import { createHash, randomUUID } from 'node:crypto'; import { createInterface } from 'node:readline/promises'; import { pathToFileURL } from 'node:url'; import { BOX, MAC, inOurWords } from '../engine/host.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), GB = 1e9, nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export const PARTS = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'parts.json'), 'utf8'));
-const run = (cmd, args, o = {}) => spawnSync(cmd, args, { encoding: 'utf8', windowsHide: true, timeout: 120000, ...o });
-const size = (n) => n >= GB ? `${(n / GB).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`, sum = (l) => l.reduce((a, f) => a + f.size, 0), base = (f) => decodeURIComponent(new URL(f.url).pathname.split('/').pop());
+export const run = (cmd, args, o = {}) => spawnSync(cmd, args, { encoding: 'utf8', windowsHide: true, timeout: 120000, ...o });
+export const size = (n) => n >= GB ? `${(n / GB).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`, sum = (l) => l.reduce((a, f) => a + f.size, 0), base = (f) => decodeURIComponent(new URL(f.url).pathname.split('/').pop());
 
 // ---------------------------------------------------------------- what this PC has
 export function look(to) {
@@ -54,21 +54,21 @@ export async function download(f, to, { say = () => {}, tries = 6, pause = 3000 
   throw new Error(`Couldn’t download ${path.basename(to)}: ${why}. Start this again later, it goes on where it stopped.`);
 }
 /** The folder Strata's program is in. */
-const program = (dir) => [dir, ...fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(dir, e.name))].find((d) => fs.existsSync(path.join(d, 'strata.py')));
+export const program = (dir) => [dir, ...fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(dir, e.name))].find((d) => fs.existsSync(path.join(d, 'strata.py')));
 /** Unpacks zips next to each other, once per version. */
 export async function unpack(zips, dir, version) {
   const mark = path.join(dir, 'version.txt'); if (fs.existsSync(mark) && fs.readFileSync(mark, 'utf8') === version) return;
   const fresh = `${dir}.${randomUUID().slice(0, 8)}`; await fsp.mkdir(fresh, { recursive: true });
   try {
-    for (const z of zips) { const r = run(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', z, '-C', fresh], { timeout: 600000 }); if (r.status !== 0) throw new Error(`Couldn’t unpack ${path.basename(z)}: ${(r.stderr || r.error?.message || '').trim()}`); }
+    for (const z of zips) { const r = run(process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar', ['-xf', z, '-C', fresh], { timeout: 600000 }); if (r.status !== 0) throw new Error(`Couldn’t unpack ${path.basename(z)}: ${(r.stderr || r.error?.message || '').trim()}`); }
     await fsp.writeFile(path.join(fresh, 'version.txt'), version); await fsp.rm(dir, { recursive: true, force: true }); await fsp.rename(fresh, dir);
   } catch (e) { await fsp.rm(fresh, { recursive: true, force: true }); if (['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw new Error('Vanta is still open. Close its window and start this again.'); throw e; }
 }
 
 // ---------------------------------------------------------------- the settings it writes
 /** Whether something listens there. */
-const taken = (port) => new Promise((ok) => { const s = net.connect({ port, host: '127.0.0.1' }); s.on('connect', () => { s.destroy(); ok(true); }); s.on('error', () => ok(false)); s.setTimeout(1000, () => { s.destroy(); ok(false); }); });
-async function freePort(from, not = []) { for (let p = from; p < from + 100; p++) if (!not.includes(p) && !(await taken(p))) return p; throw new Error('No free port was found.'); }
+export const taken = (port) => new Promise((ok) => { const s = net.connect({ port, host: '127.0.0.1' }); s.on('connect', () => { s.destroy(); ok(true); }); s.on('error', () => ok(false)); s.setTimeout(1000, () => { s.destroy(); ok(false); }); });
+export async function freePort(from, not = []) { for (let p = from; p < from + 100; p++) if (!not.includes(p) && !(await taken(p))) return p; throw new Error('No free port was found.'); }
 const quote = (a) => /^[\w.\-:/\\$\{\}]+$/.test(a) ? a : `"${a}"`;
 /** Keeps everything Strata writes inside Vanta's folder. Once it's set up, `shut` also keeps it off the internet: every web request goes to a closed door. */
 export function strataEnv(home, shut) {
@@ -85,8 +85,8 @@ export function modelsFile(model, port, context) {
   return { providers: { vanta: { baseUrl: `http://127.0.0.1:${port}/v1`, models: [{ id: model.id, name: model.name, contextWindow: context, maxTokens: 8192, reasoning: true, input: ['text', 'image'],
     thinkingLevelMap: { off: 'off', minimal: 'low', low: 'low', medium: 'high', high: 'high', xhigh: 'xhigh' }, inputLimits: { images: { resize: { maxWidth: 768, maxHeight: 768, maxBytes: 262144, jpegQuality: 80 } } } }] } } };
 }
-const put = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.part', typeof t === 'string' ? t : JSON.stringify(t, null, 2) + '\n'); fs.renameSync(f + '.part', f); };
-const load = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw new Error(`${f} has a mistake in it: ${e.message}`); } };
+export const put = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.part', typeof t === 'string' ? t : JSON.stringify(t, null, 2) + '\n'); fs.renameSync(f + '.part', f); };
+export const load = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw new Error(`${f} has a mistake in it: ${e.message}`); } };
 
 /** The app's own files. "local", "parts" and "models" are never touched here. */
 function copyApp(to) {
@@ -114,7 +114,9 @@ export function planText({ pc, card, model, slow, normal }, to, parts = PARTS) {
 }
 // ---------------------------------------------------------------- the speed test
 /** Explains the test, runs it after a yes, shows what it found, and uses that only after another yes. Returns what it now uses, or null. */
-export async function speedTest({ strata, model, say, ask, tuner, stop, signal }) {
+const ours = (t) => MAC ? inOurWords(t).replaceAll('"Find fastest settings.bat"', '“Find fastest settings.command”').replaceAll('Ctrl+C', 'Control+C') : t;
+export async function speedTest({ strata, model, say: tell, ask: put, tuner, stop, signal }) {
+  const say = (t) => tell(ours(t)), ask = (q) => put(ours(q));
   const config = strata.models[model.id], T = tuner || await import(pathToFileURL(path.join(ROOT, 'tools', 'tune.mjs')).href), how = { exact: true };
   let p; try { p = await T.plan(strata, config, how); } catch (e) { say(`\nThe speed test can’t run now: ${e.message}\nVanta works without it. Try later with "Find fastest settings.bat" in Vanta’s folder.`); return null; }
   if (!p.tries.length) { say('\nSpeed test: Strata knows no other settings worth trying on this PC, so there’s nothing to do.'); return null; }
@@ -132,7 +134,7 @@ export async function speedTest({ strata, model, say, ask, tuner, stop, signal }
 }
 
 /** Runs one of Strata's own commands in this window, so its progress shows. */
-const strataRun = (strata, args, show) => new Promise((ok) => { const p = spawn(strata.python, [path.join(strata.folder, 'strata.py'), ...args], { cwd: strata.folder, env: { ...process.env, ...strata.env }, stdio: ['ignore', show === true ? 'inherit' : 'pipe', show === true ? 'inherit' : 'pipe'], windowsHide: show !== true }); let o = ''; for (const s of [p.stdout, p.stderr]) { let rest = ''; s?.setEncoding('utf8').on('data', (d) => { o = (o + d).slice(-4000); if (typeof show !== 'function') return; const l = (rest + d).split(/[\r\n]+/); rest = l.pop(); l.filter((x) => x.trim()).forEach(show); }); } p.on('error', (e) => ok({ code: -1, out: e.message })); p.on('close', (code) => ok({ code, out: o.trim() })); });
+export const strataRun = (strata, args, show) => new Promise((ok) => { const p = spawn(strata.python, [path.join(strata.folder, 'strata.py'), ...args], { cwd: strata.folder, env: { ...process.env, ...strata.env }, stdio: ['ignore', show === true ? 'inherit' : 'pipe', show === true ? 'inherit' : 'pipe'], windowsHide: show !== true }); let o = ''; for (const s of [p.stdout, p.stderr]) { let rest = ''; s?.setEncoding('utf8').on('data', (d) => { o = (o + d).slice(-4000); if (typeof show !== 'function') return; const l = (rest + d).split(/[\r\n]+/); rest = l.pop(); l.filter((x) => x.trim()).forEach(show); }); } p.on('error', (e) => ok({ code: -1, out: e.message })); p.on('close', (code) => ok({ code, out: o.trim() })); });
 
 /** Everything after the plan. The tests hand in their own parts, Strata and tuner. */
 export async function install({ to, pc = look(to), parts = PARTS, choose, say = console.log, ask = async () => false, bar = () => {}, tuner, signal, python, show = true, desktop, ports = [4350, 8350], restrict = true, pause = 15000 }) {
@@ -179,10 +181,10 @@ export async function install({ to, pc = look(to), parts = PARTS, choose, say = 
 
 // ---------------------------------------------------------------- the same, for the window
 /** Tells the window what happens, one JSON line each, and waits for its answers in the other file. The window already asked "Start?". */
-export async function forWindow({ to, folder, id, desktop }) {
+export async function forWindow({ to, folder, id, desktop, work = install }) {
   const tell = (o) => fs.appendFileSync(path.join(folder, 'events.jsonl'), JSON.stringify(o) + '\n'), quit = new AbortController(), sizes = new Map(); let n = 0, model, testing = false, all = [], last = 0;
   const heard = () => { try { return fs.readFileSync(path.join(folder, 'answers.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
-  const watch = setInterval(() => { if (heard().some((x) => x.stop)) quit.abort(new Error('You stopped it.')); }, 300), plain = (t) => t.replace(/ To stop early, press Ctrl\+C\./, '').replace(/^\s*Speed test: /, '').replace(/^\s*Result: /, '').trim().replace(/^\w/, (c) => c.toUpperCase());
+  const watch = setInterval(() => { if (heard().some((x) => x.stop)) quit.abort(new Error('You stopped it.')); }, 300), plain = (t) => t.replace(/ To stop early, press (Ctrl|Control)\+C\./, '').replace(/^\s*Speed test: /, '').replace(/^\s*Result: /, '').trim().replace(/^\w/, (c) => c.toUpperCase());
   const total = () => { const have = [...sizes.values()].reduce((x, y) => x + y, 0); if (Date.now() - last > 300) { last = Date.now(); tell({ have: Math.min(have, model.size), size: model.size, timed: true }); } };
   // Strata's own lines: its steps, how far each file is, and the rest for "Details".
   const show = (l) => {
@@ -198,12 +200,12 @@ export async function forWindow({ to, folder, id, desktop }) {
     for (;;) { const x = heard().find((y) => y.id === me); if (x) { testing = kind === 'test' && x.yes; return x.yes; } await nap(200); }
   };
   try {
-    const r = await install({ to, desktop, show, ask, signal: quit.signal, choose: async (fits) => { const m = fits.find((x) => x.id === id); if (!m) throw new Error('That chat model doesn’t fit this PC.'); return model = m; }, bar: (name, have, size) => { if (Date.now() - last > 300 || have === size) { last = Date.now(); tell({ stage: 'Getting Strata', have, size }); } }, say: (t) => { all.push(t); tell({ say: t, testing }); if (/^(Got|Already here): .*swap/.test(t)) tell({ stage: 'Unpacking Strata and checking this PC' }); } });
+    const r = await work({ to, desktop, show, ask, signal: quit.signal, choose: async (fits) => { const m = fits.find((x) => x.id === id); if (!m) throw new Error(`That chat model doesn’t fit this ${BOX}.`); return model = m; }, bar: (name, have, size) => { if (Date.now() - last > 300 || have === size) { last = Date.now(); tell({ stage: 'Getting Strata', have, size }); } }, say: (t) => { all.push(t); tell({ say: t, testing }); if (/^(Got|Already here): .*swap/.test(t)) tell({ stage: `Unpacking Strata and checking this ${BOX}` }); } });
     if (!r) throw new Error('Nothing was changed.'); const said = [...all].reverse().find((t) => /^\s*(Result:|The test didn’t finish|OK, your settings|Done, Vanta now uses|Skipped\.)/.test(t)); tell({ finished: true, icon: r.icon, result: [said ? plain(said) : '', r.pictures ? '' : 'Vanta can’t look at pictures yet, because one download didn’t arrive. Open the installer again later to get it.'].filter(Boolean).join('\n\n') });
   } catch (e) { tell({ fault: e.message }); process.exitCode = 1; } finally { clearInterval(watch); }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const a = process.argv.slice(2), to = path.resolve(a[a.indexOf('--to') + 1] || ''), dry = a.includes('--dry'), yes = a.includes('--yes');
   try {
     if (!a.includes('--to')) throw new Error('Use: node installer/setup.mjs --to D:\\Vanta [--dry] [--yes]');

@@ -1,0 +1,6 @@
+{
+  "about": "Everything the Mac installer may download itself, pinned to one exact version, size and SHA-256, and refused if it differs. The model comes through the engine, which checks it.",
+  "node": { "version": "26.15.1", "url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz", "size": 58495756, "sha256": "61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515" },
+  "swap": { "version": "285", "url": "https://github.com/mostlygeek/llama-swap/releases/download/v285/llama-swap_285_darwin_arm64.tar.gz", "size": 24344991, "sha256": "35285e5cfafb39cbe7d3f7e84d0e1115664e02dd95da15d697f834c400df117b", "what": "llama-swap, which starts and stops the engine", "license": "MIT" },
+  "strata": { "version": "0.1.99", "release": "0.2.47", "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.47/strata-control-0.1.99-macos-arm64.tar.gz", "size": 44607774, "sha256": "37fc4e494694d3d9c31928e6e36f86c798be1212b29116c51014c2e2b1d5f7ba", "feed": "https://github.com/Niko1221/Strata/releases/download/v0.2.47", "what": "Strata, which runs the chat model", "license": "MIT" }
+}

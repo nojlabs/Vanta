@@ -554,13 +554,13 @@ async function open(id, then) {
     const c = await api('chat?id=' + encodeURIComponent(id));
     if (n !== asked) return;
     if (S.chat !== id) { S.photos = []; S.pastes = []; if (S.back) $('text').value = ''; S.back = null; tray(); }
-    Object.assign(S, { gone: new Set(c.gone), chat: c.id, items: c.items, busy: c.busy, status: c.status, tokens: c.tokens, next: c.next, queue: c.queue, speed: c.speed || null, own: null, place: S.settings.places?.[c.id] || 'pc' }); api('awake').then((r) => { S.awake = r.awake; asleep(); }).catch(() => {});
+    Object.assign(S, { gone: new Set(c.gone), chat: c.id, items: c.items, busy: c.busy, status: c.status, tokens: c.tokens, next: c.next, queue: c.queue, speed: c.speed || null, own: null, place: S.settings.places?.[c.id] || S.host }); api('awake').then((r) => { S.awake = r.awake; asleep(); }).catch(() => {});
     if (S.models.some((m) => m.id === c.model)) S.model = c.model;
     hide(); page('talk'); redraw(); history(id); then?.();
   } catch (e) { toast(e.message); }
 }
 const folderOf = (id) => S.settings.folders?.find((f) => f.id === id);
-function fresh(into) { asked++; if (S.back) $('text').value = ''; const f = typeof into === 'string' ? folderOf(into) : null; Object.assign(S, { folder: f?.id || null, back: null, tokens: null, chat: null, items: [], busy: false, status: null, photos: [], pastes: [], queue: [], next: [], speed: null, own: null, place: S.settings.place || 'pc' }); if (S.settings.model) S.model = S.settings.model; if (f?.model && S.models.some((m) => m.id === f.model)) S.model = f.model; hide(); page('talk'); tray(); redraw(); history(null); if (!touch.matches) $('text').focus(); }
+function fresh(into) { asked++; if (S.back) $('text').value = ''; const f = typeof into === 'string' ? folderOf(into) : null; Object.assign(S, { folder: f?.id || null, back: null, tokens: null, chat: null, items: [], busy: false, status: null, photos: [], pastes: [], queue: [], next: [], speed: null, own: null, place: S.settings.place || S.host }); if (S.settings.model) S.model = S.settings.model; if (f?.model && S.models.some((m) => m.id === f.model)) S.model = f.model; hide(); page('talk'); tray(); redraw(); history(null); if (!touch.matches) $('text').focus(); }
 /** One chat in the list, with its Rename and Delete menu. */
 function row(c) {
   if (marked) return el('div.row', { 'data-id': c.id }, el('button.r.q.pickable', { 'aria-pressed': String(marked.has(c.id)), title: c.title, onclick: () => { if (!marked.delete(c.id)) marked.add(c.id); side(); $('chats').querySelector(`[data-id="${c.id}"] button`)?.focus({ preventScroll: true }); } }, el('b.tick'), el('span', {}, c.title), c.busy ? el('i', { 'aria-label': 'Working' }) : null));
@@ -725,7 +725,7 @@ function menu(kind) {
   if (kind === 'plus') $('toast').classList.remove('on', 'does'); // it can sit on top of the list
   const row = (t, note, go, on) => el('button.r', { 'aria-current': String(!!on), onclick: () => { menu(null); go(); } }, el('span', {}, t), el('small', {}, note));
   const power1 = S.pi ? row('Restart the engine', 'If it’s stuck', () => power('restart')) : row('Start the engine', 'It’s off now', () => power('start'));
-  m.replaceChildren(...(kind === 'place' ? ['mac', 'pc'].map((p) => row(NAME[p], !S.places[p]?.saved ? 'Connect it first' : S.awake[p] === false ? 'Can’t be reached now' : p === 'mac' ? 'Files on your Mac' : 'Files on your Windows PC', () => { if (S.places[p]?.saved) { S.place = p; frame_state(); } else { opt.place = p; page('opt'); settings(); $(p + 'Key').focus(); } }, S.place === p))
+  m.replaceChildren(...(kind === 'place' ? ['mac', 'pc'].filter((p) => S.places[p]).map((p) => row(NAME[p], !S.places[p]?.saved ? 'Connect it first' : S.awake[p] === false ? 'Can’t be reached now' : p === 'mac' ? 'Files on your Mac' : 'Files on your Windows PC', () => { if (S.places[p]?.saved) { S.place = p; frame_state(); } else { opt.place = p; page('opt'); settings(); $(p + 'Key').focus(); } }, S.place === p))
     : kind === 'model' ? S.models.map((x) => { const [, name, use] = short(x); return row(name, use, () => { S.model = x.id; save({ model: x.id }); frame_state(); }, x.id === S.model); })
     : kind === 'level' ? levels()
     : kind === 'state' ? [el('p.about', {}, (PC[S.pc] || 'Your PC') + (S.pi ? '. the engine is on.' : '. the engine is off.')), power1, S.pi ? row('Quit the engine', 'Until your next message', () => power('quit')) : null].filter(Boolean)
@@ -855,7 +855,7 @@ function settings() {
     el('div.tabs', {}, ...S.models.map((x) => el('button.q', { 'aria-pressed': String(x.id === m.id), onclick: () => { opt.id = x.id; settings(); } }, short(x)[1]))),
     el('div.line2.tall', {}, el('span', {}, 'Instructions', el('small', {}, `Only ${short(m)[1]} follows these`)), say)];
   if (m.levels.length > 1) { const s = el('select.field', { 'aria-label': 'Thinking', onchange: () => { if (s.value) v.thinking = s.value; else delete v.thinking; keep(); } }, el('option', { value: '' }, 'Default'), ...m.levels.map((l) => el('option', { value: l }, LEVEL[l]))); s.value = v.thinking || ''; kids.push(line('Thinking', 'More is slower, but better on hard questions', s)); }
-  kids.push(...updateLines(group, line, flip), group('Files', 'Vanta can already use the files on the PC it runs on'), placeLine('mac'), group('Devices', 'Who can open Vanta'), el('div', { id: 'devices' }));
+  kids.push(...updateLines(group, line, flip), group('Files', 'Vanta can already use the files on the PC it runs on'), S.host === 'mac' ? null : placeLine('mac'), group('Devices', 'Who can open Vanta'), el('div', { id: 'devices' }));
   const top = $('opt').scrollTop, side = $('jump')?.scrollLeft || 0, had = box.contains(document.activeElement) && document.activeElement.getAttribute('aria-label'), who = [...($('devices')?.childNodes || [])], parts = [];
   for (const k of kids.filter(Boolean)) if (k.matches('.grp')) parts.push(el('section', { 'data-name': k.dataset.name }, k, el('div.sheet'))); else parts.at(-1).lastChild.append(k);
   box.replaceChildren(el('nav', { id: 'jump', 'aria-label': 'Settings sections' }, ...parts.map((x) => el('button.q', { onclick: () => { opt.jumped = Date.now(); x.scrollIntoView(); here(x.dataset.name); } }, x.dataset.name))), ...parts);
@@ -1089,7 +1089,7 @@ async function begin_app() {
   pc('checking'); connect();
   try {
     const s = await api('start');
-    Object.assign(S, { chats: s.chats, settings: s.settings, models: s.models, model: s.model, level: s.level, places: s.places, awake: s.awake, waiting: s.waiting, pi: s.pi, voice: s.voice });
+    Object.assign(S, { chats: s.chats, settings: s.settings, models: s.models, model: s.model, level: s.level, places: s.places, awake: s.awake, waiting: s.waiting, pi: s.pi, voice: s.voice, host: s.host || 'pc' });
     // Only when the PC can listen. The Mac app also has to be allowed the microphone: one that is sets vantaMic, and an older one would be closed by macOS for asking.
     $('mic').hidden = !s.voice || !(navigator.mediaDevices?.getUserMedia && window.MediaRecorder) || (!!window.webkit?.messageHandlers?.mac && !window.vantaMic);
     tint(); pc(s.pc.state);
@@ -1097,7 +1097,7 @@ async function begin_app() {
     side(); extras(); api('later').then((r) => { S.later = r.jobs.filter((j) => j.state === 'waiting' || j.state === 'making').length; pill(); }).catch(() => {});
     $('toChat').setAttribute('aria-current', String(!$('talk').hidden));
     let kept_ = null; try { kept_ = localStorage.tele; } catch {} telemetry(roomy.matches && kept_ !== '0'); look_at_pc();
-    if (location.hash.length > 1) await open(location.hash.slice(1)); else { S.place = S.settings.place || 'pc'; frame_state(); if (!touch.matches) $('text').focus(); }
+    if (location.hash.length > 1) await open(location.hash.slice(1)); else { S.place = S.settings.place || S.host; frame_state(); if (!touch.matches) $('text').focus(); }
     if (s.waiting) toast('A new device wants to use Vanta. Check Settings.');
   } catch (e) { toast(e.message); }
 }

@@ -7,7 +7,7 @@ Nothing in the next table is inside this project. The installer gets it from its
 | What | Version | License |
 |---|---|---|
 | [Node.js](https://nodejs.org) | 26.15.1 | MIT |
-| [Strata](https://github.com/Niko1221/Strata), which runs the chat model | 0.2.46 | MIT |
+| [Strata](https://github.com/Niko1221/Strata), which runs the chat model | 0.2.46 on Windows, 0.2.47 on a Mac | MIT |
 | NVIDIA CUDA files that come with Strata | 13 | NVIDIA's own terms: [CUDA EULA](https://docs.nvidia.com/cuda/eula/) |
 | [llama-swap](https://github.com/mostlygeek/llama-swap), a small program that starts and stops Strata. It contains no engine | 285 | MIT |
 | Qwen4 35B Uncensored by Qwen, changed by [SC117](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF) or [Abiray](https://huggingface.co/Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF), made smaller by ISTA-DASLab | pinned by Strata | Apache 2.0 |

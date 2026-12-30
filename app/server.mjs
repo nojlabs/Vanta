@@ -15,6 +15,7 @@ import { makeLock } from "./lock.mjs";
 import { makeBring } from "./bring.mjs";
 import { makeSmall } from "./small.mjs";
 import { makeUpdate } from "./update.mjs";
+import { MAC, HOST, BOX, inOurWords } from "../engine/host.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOME = os.homedir();
@@ -44,7 +45,7 @@ function saveSettings() {
 }
 
 // ---------------------------------------------------------------- the two computers' files (their Open Terminals)
-const PLACES = { mac: { name: "Mac", url: CONFIG.macUrl || "" }, pc: { name: "PC", url: CONFIG.pcUrl || "http://127.0.0.1:8010" } };
+const PLACES = MAC ? { mac: { name: "Mac", url: "" } } : { mac: { name: "Mac", url: CONFIG.macUrl || "" }, pc: { name: "PC", url: CONFIG.pcUrl || "http://127.0.0.1:8010" } };
 const keyFile = (p) => path.join(DATA, `${p}.key.json`); // address and key, never sent to a page
 const saved = (p) => { try { return JSON.parse(fs.readFileSync(keyFile(p), "utf8")); } catch { return {}; } };
 async function tryPlace(p, { url, key }, ms = 8000) {
@@ -58,12 +59,12 @@ const safeUrl = (u) => u.protocol === "https:" || u.protocol === "http:" && (u.h
 let awake = {};
 async function checkPlaces() {
   const now = {};
-  await Promise.all(Object.keys(PLACES).map(async (p) => { const s = saved(p); if (s.key) now[p] = await tryPlace(p, s, 5000).then(() => true, () => false); else if (p === "pc") now[p] = true; }));
+  await Promise.all(Object.keys(PLACES).map(async (p) => { const s = saved(p); if (s.key) now[p] = await tryPlace(p, s, 5000).then(() => true, () => false); else if (p === HOST) now[p] = true; }));
   if (JSON.stringify(now) !== JSON.stringify(awake)) { awake = now; tell({ type: "awake", awake }); }
   return awake;
 }
 function setPlace(id, place) {
-  const places = { ...settings.places }; if (place) places[id] = place === "pc" ? "pc" : "mac"; else delete places[id];
+  const places = { ...settings.places }; if (place) places[id] = !MAC && place === "pc" ? "pc" : "mac"; else delete places[id];
   if (JSON.stringify(places) !== JSON.stringify(settings.places || {})) { settings = { ...settings, places, ...(place ? { place: places[id] } : {}) }; saveSettings(); }
 }
 
@@ -221,10 +222,12 @@ function keepJobs() {
   try { fs.writeFileSync(LATER + ".part", JSON.stringify(jobs, null, 2), { mode: 0o600 }); fs.renameSync(LATER + ".part", LATER); } catch (e) { log("queue:", e.message); }
   stayUp(left() > 0); tell({ type: "later", left: left() });
 }
-/** Windows mustn't go to sleep halfway through the night. This only holds it awake while jobs are left; no setting changes. */
+/** The computer mustn't go to sleep halfway through the night. This only holds it awake while jobs are left; no setting changes. */
 function stayUp(on) {
   if (!on) { holder?.kill(); holder = null; return; }
-  if (holder || process.platform !== "win32") return;
+  if (holder) return;
+  if (MAC) { holder = spawn("caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" }); holder.on("error", (e) => log("stay awake:", e.message)); holder.on("exit", () => { holder = null; }); return; }
+  if (process.platform !== "win32") return;
   const script = `$p = Add-Type -Name P -Namespace N -PassThru -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'; while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) { $null = $p::SetThreadExecutionState([uint32]2147483649); Start-Sleep 30 }`;
   holder = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { stdio: "ignore", windowsHide: true });
   holder.on("error", (e) => log("stay awake:", e.message)); holder.on("exit", () => { holder = null; });
@@ -241,7 +244,7 @@ async function nextJob() {
   starting = true;
   try {
     await tick(); if (["making", "off", "nochat", "nopics"].includes(pc.state) || !jobs.includes(j) || [...live.values()].some((c) => c.busy)) return;
-    const c = await newChat(); setPlace(c.id, j.place || "pc"); if (j.folder) putIn(c.id, j.folder);
+    const c = await newChat(); setPlace(c.id, j.place || HOST); if (j.folder) putIn(c.id, j.folder);
     j.state = "making"; j.chat = c.id; j.asked = 0; j.note = ""; keepJobs();
     c.send(j.model, j.text, j.photos, null, j.pastes).catch((e) => { log("queue:", e.message); jobDone(c, e.message); });
   } catch (e) { log("queue:", e.message); j.state = "failed"; j.note = e.message; keepJobs(); } finally { starting = false; }
@@ -290,7 +293,7 @@ class Chat {
     });
     this.child.stderr.on("data", (d) => { this.err = (this.err + d).slice(-4000); });
     this.child.stdin.on("error", () => {});
-    this.child.on("error", (e) => this.gone(e.code === "ENOENT" ? "Vanta can't find the engine on the PC." : e.message));
+    this.child.on("error", (e) => this.gone(e.code === "ENOENT" ? `Vanta can't find the engine on the ${BOX}.` : e.message));
     this.child.on("exit", (code) => this.gone(code ? `The engine stopped unexpectedly. ${this.err.trim().split("\n").slice(-3).join(" ")}` : ""));
     this.ready = this.start();
     this.ready.then(() => woke && tell({ type: "pi", on: true }), () => {});
@@ -667,12 +670,17 @@ const askGpu = () => new Promise((ok) => execFile("nvidia-smi", ["--query-gpu=na
   const [name, ...n] = String(out || "").split("\n")[0].split(",").map((x) => x.trim()), [used, total, load, temp, watts] = n.map((x) => Math.round(Number(x)) || 0);
   ok(e || !total ? null : { name, used, total, load, temp, watts });
 }));
+/** Free memory on a Mac. What macOS calls free leaves out everything it can give back at once, so the bar would always look full. */
+const macFree = () => new Promise((ok) => execFile("vm_stat", { timeout: 4000 }, (e, out) => {
+  const page = Number(/page size of (\d+)/.exec(out)?.[1]), n = (k) => Number(new RegExp(`^${k}:\\s+(\\d+)`, "m").exec(out)?.[1]) || 0;
+  ok(e || !page ? os.freemem() : page * (n("Pages free") + n("Pages inactive") + n("Pages speculative") + n("Pages purgeable")));
+}));
 let stats = { at: 0, ask: null };
 function pcStats() {
   if (Date.now() - stats.at < 2500) return stats.ask;
   const ask = (async () => {
-    const a = cores(), [gpu] = await Promise.all([askGpu(), new Promise((ok) => setTimeout(ok, 250))]), b = cores(), mb = 1024 * 1024;
-    return { gpu, cpu: Math.round(100 * (1 - (b[0] - a[0]) / Math.max(b[1] - a[1], 1))), mem: { used: Math.round((os.totalmem() - os.freemem()) / mb), total: Math.round(os.totalmem() / mb) } };
+    const a = cores(), [gpu, free] = await Promise.all([MAC ? null : askGpu(), MAC ? macFree() : os.freemem(), new Promise((ok) => setTimeout(ok, 250))]), b = cores(), mb = 1024 * 1024;
+    return { gpu, cpu: Math.round(100 * (1 - (b[0] - a[0]) / Math.max(b[1] - a[1], 1))), mem: { used: Math.round(Math.max(os.totalmem() - free, 0) / mb), total: Math.round(os.totalmem() / mb) } };
   })();
   stats = { at: Date.now(), ask }; return ask;
 }
@@ -735,7 +743,7 @@ function whisper() {
   return null;
 }
 async function hear(sound) {
-  const w = whisper(); if (!w) throw new Error("Voice isn't set up on your PC yet.");
+  const w = whisper(); if (!w) throw new Error(`Voice isn't set up on your ${BOX} yet.`);
   if (sound.length < 44 || sound.subarray(0, 4).toString() !== "RIFF") throw new Error("That recording didn't come through.");
   const file = path.join(DATA, `hear-${randomUUID()}.wav`); await fsp.writeFile(file, sound, { mode: 0o600 });
   try {
@@ -768,7 +776,7 @@ const shape = async () => ({ models: (await models()).map((m) => ({ id: m.id, na
 const plain = (s) => ({ id: s.id, title: s.title, at: s.at, busy: !!s.busy });
 
 const routes = {
-  "GET /api/start": async () => ({ chats: (await listChats()).map(plain), settings, pc, awake, waiting: lock.waiting(), voice: !!whisper(), places: Object.fromEntries(Object.keys(PLACES).map((p) => [p, { url: saved(p).url || PLACES[p].url, saved: p === "pc" || !!saved(p).key }])), name: CONFIG.name || "",
+  "GET /api/start": async () => ({ chats: (await listChats()).map(plain), settings, pc, awake, waiting: lock.waiting(), voice: !!whisper(), places: Object.fromEntries(Object.keys(PLACES).map((p) => [p, { url: saved(p).url || PLACES[p].url, saved: p === HOST || !!saved(p).key }])), host: HOST, name: CONFIG.name || "",
     ...(await shape()), pi: !off, model: settings.model || (off ? modelList?.[0]?.id : (await warm().ready).model?.id) }),
   "GET /api/stats": async () => ({ ...(await pcStats()), loaded }),
   "POST /api/pi": async (_, b) => power(b.do, String(b.chat || ""), !!b.sure),
@@ -847,7 +855,7 @@ const routes = {
     const c = await openChat(b.chat); if (c.busy) throw new Error("It's still working in that chat. Stop it first.");
     const s = (await savedChats()).find((x) => x.id === c.id); if (!s) throw new Error("There's nothing to copy yet.");
     const n = await new Chat(s.file, true).ready; n.name = `${c.name || s.title} (copy)`.slice(-80); await n.ask({ type: "set_session_name", name: n.name }); n.at = Date.now();
-    setPlace(n.id, settings.places?.[c.id] || "pc"); putIn(n.id, settings.inFolder?.[c.id]); setOwn(n.id, settings.chats?.[c.id]); tell({ type: "chats" }); return { id: n.id };
+    setPlace(n.id, settings.places?.[c.id] || HOST); putIn(n.id, settings.inFolder?.[c.id]); setOwn(n.id, settings.chats?.[c.id]); tell({ type: "chats" }); return { id: n.id };
   },
   "GET /api/about": async (q) => { const c = await openChat(q.get("id")), t = await c.ask({ type: "get_session_stats" }); return { mine: t.userMessages, answers: t.assistantMessages, tools: t.toolCalls, tokens: c.tokens || null, total: t.tokens?.total || 0 }; },
   // Commands that add-ons, saved prompts and skills bring along. the engine itself runs these when they're sent.
@@ -897,7 +905,7 @@ const routes = {
   "POST /api/bring": async (_, b) => { if (b.look) return bring.look(); if (b.undo) return bring.undo(); bring.run(); return {}; },
   "GET /api/awake": async () => ({ awake: await checkPlaces() }),
   "POST /api/place": async (_, b) => {
-    const p = PLACES[b.place] ? b.place : "pc", old = saved(p);
+    const p = PLACES[b.place] ? b.place : HOST, old = saved(p);
     if (b.remove) { await fsp.rm(keyFile(p), { force: true }); await checkPlaces(); return { url: PLACES[p].url, saved: false }; }
     let url; try { url = new URL(String(b.url).trim()); } catch { throw new Error("That address doesn't look right."); }
     if (!safeUrl(url)) throw new Error("The address has to start with https:// or be a Tailscale address (100.…)");
@@ -934,9 +942,9 @@ const server = http.createServer(async (req, res) => {
     // The empty page holds nothing private. Chats and files are only sent after the checks below.
     if (url.pathname === "/") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
-      return res.end(fs.readFileSync(path.join(HERE, "index.html")));
+      return res.end(inOurWords(fs.readFileSync(path.join(HERE, "index.html"), "utf8")));
     }
-    if (FILES[url.pathname]) { res.writeHead(200, { "Content-Type": FILES[url.pathname], "Cache-Control": url.pathname.endsWith(".woff2") ? "max-age=604800" : "no-store" }); return res.end(fs.readFileSync(path.join(HERE, url.pathname))); }
+    if (FILES[url.pathname]) { res.writeHead(200, { "Content-Type": FILES[url.pathname], "Cache-Control": url.pathname.endsWith(".woff2") ? "max-age=604800" : "no-store" }); const file = fs.readFileSync(path.join(HERE, url.pathname)); return res.end(url.pathname.endsWith(".js") ? inOurWords(file.toString("utf8")) : file); }
     const me = lock.who(req), door = lock.routes[`${req.method} ${url.pathname}`];
     if (door) {
       const r = await door(me, req.method === "POST" ? JSON.parse((await body(req, 65536)).toString() || "{}") : null);
@@ -983,7 +991,7 @@ function quit() {
   for (const c of every) c.close();
   server.close(); setTimeout(() => process.exit(0), 5500);
 }
-process.on("SIGTERM", quit); process.on("SIGINT", quit);
+process.on("SIGTERM", quit); process.on("SIGINT", quit); if (MAC) process.on("SIGHUP", quit); // a Terminal window that closes
 server.on("error", (e) => { log(e.code === "EADDRINUSE" ? `Port ${PORT} is already used.` : e.message); process.exit(1); });
 server.requestTimeout = 60 * 60000; // a long video over a phone connection takes more than the usual five minutes
 server.listen(PORT, "127.0.0.1", () => { log(`Vanta is on at ${ORIGIN}`); const code = path.join(DATA, "setup.key.txt"); if (process.stdout.isTTY && fs.existsSync(code)) console.log(`\n  Setup code for your first device: ${fs.readFileSync(code, "utf8")}\n`); warm().ready.then(() => process.send?.({ vanta: "ready" }), (e) => { log(e.message); process.send?.({ vanta: "no" }); }); });

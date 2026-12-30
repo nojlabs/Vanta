@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { load, keep, mayWrite, newer, open, unpack } from "./update.mjs";
+import { BOX, MAC } from "../engine/host.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, ".."), DATA = path.resolve(process.env.VANTA_LOCAL || path.join(ROOT, "local")), U = path.join(DATA, "update"), at = (n) => path.join(ROOT, ...n.split("/")), up = (...n) => path.join(U, ...n);
 const PATIENCE = Number(process.env.VANTA_START_MS) || 120000, nap = (ms) => new Promise((ok) => setTimeout(ok, ms)), say = (...a) => console.log(new Date().toISOString(), ...a);
@@ -26,7 +27,8 @@ async function putBack() {
 /** Checks the download once more, keeps a copy of every file it will change, and changes them. */
 let aim = "";
 async function change() {
-  const was = now(), about = open(fs.readFileSync(up("next.json"), "utf8"), was.keys); aim = about.version; const files = unpack(about, fs.readFileSync(up("next.gz"))); if (!newer(about.version, was.version)) throw new Error("that version isn't newer");
+  const was = now(), about = open(fs.readFileSync(up("next.json"), "utf8"), was.keys); aim = about.version; const files = unpack(about, fs.readFileSync(up("next.gz"))); if (MAC) for (const n of [...files.keys()]) if (/^[^/]+\.bat$/.test(n)) files.delete(n); // Windows' start files
+  if (!newer(about.version, was.version)) throw new Error("that version isn't newer");
   const old = (was.files || []).filter((n) => mayWrite(n) && !files.has(n) && fs.existsSync(at(n))), saved = [...files.keys()].filter((n) => fs.existsSync(at(n))).concat(old), added = [...files.keys()].filter((n) => !fs.existsSync(at(n)));
   fs.rmSync(up("before.part"), { recursive: true, force: true }); for (const n of saved) { const to = up("before.part", "files", ...n.split("/")); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(at(n), to); }
   keep(up("before.part", "list.json"), { from: was.version, to: about.version, saved, added }); fs.rmSync(up("before"), { recursive: true, force: true }); await patient(() => fs.renameSync(up("before.part"), up("before")));
@@ -66,7 +68,7 @@ for (;;) {
     continue;
   }
   say("Updating. Keep this window open.");
-  try { to = await change(); r = await tryIt(); if (!r.fine) why = "The new version didn't start on this PC."; } catch (e) { why = e.message; }
+  try { to = await change(); r = await tryIt(); if (!r.fine) why = `The new version didn't start on this ${BOX}.`; } catch (e) { why = e.message; }
   if (!why) { clean(); keep(up("last.json"), { ok: true, from: was, to }); say(`Vanta is now ${to}.`); continue; }
   r = null; say("The update didn't work:", why); 
   if (fs.existsSync(up("doing.json"))) await undo(); else clean(); keep(up("last.json"), { ok: false, from: was, to: aim, why }); say(`Vanta is back to ${was}.`);
