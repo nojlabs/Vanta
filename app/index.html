@@ -138,6 +138,7 @@ details+.md{margin-top:12px}
 .extras{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:2px 12px}.extras button{padding:10px 12px;margin-left:-12px;border-radius:7px;text-align:left}.extras small{display:block;font-size:13px;color:var(--dim)}
 
 #drop{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:var(--bg);opacity:.94;font-size:18px;font-weight:500;pointer-events:none;animation:fade .2s ease}
+#newer{width:100%;margin-bottom:6px;background:var(--hov);color:var(--ink);font-weight:500}.lead a{color:var(--ink)}.news{margin:0 0 18px;padding-left:18px}.news li{padding:3px 0}#swap{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:24px;text-align:center;background:var(--bg)}#swap b{font-size:18px;font-weight:600}#swap span{color:var(--dim)}
 #toast{position:absolute;z-index:10;left:50%;top:18px;max-width:min(480px,90%);padding:10px 16px;border-radius:10px;background:var(--ink);color:var(--bg);transform:translate(-50%,-80px);opacity:0;transition:transform .5s var(--ease),opacity .3s ease;white-space:pre-wrap;overflow-wrap:anywhere}#toast.on{transform:translate(-50%,0);opacity:1}
 .phone{display:none}
 #model small{font-size:13px;opacity:.75}#model span{overflow:hidden;text-overflow:ellipsis}
@@ -274,7 +275,7 @@ html{--notch:env(safe-area-inset-top,0px)}
 <input type="search" id="find" class="field" aria-label="Search chats" placeholder="Search chats">
 <div id="chats"></div>
 <div id="chatbar" hidden></div>
-<div id="card"><div id="gpu" hidden></div><div id="pc" role="status"></div></div>
+<div id="card"><button class="nav r" id="newer" hidden><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v9M5.500 8.500L9 12l3.500-3.500M3.500 15h11"/></svg><span>Update available</span></button><div id="gpu" hidden></div><div id="pc" role="status"></div></div>
 <div class="foot"><button class="nav r" id="toSet"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 5.5h7M13.5 5.5h2M2.5 12.5h2M8.5 12.5h7"/><circle cx="11.5" cy="5.5" r="2"/><circle cx="6.5" cy="12.5" r="2"/></svg>Settings</button><button class="q icon" id="shade" aria-label="Switch between light and dark"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="3"/><path d="M9 2v1.500M9 14.500V16M2 9h1.500M14.500 9H16M4 4l1.100 1.100M12.900 12.900L14 14M4 14l1.100-1.100M12.900 5.100L14 4"/></svg></button></div>
 </nav>
 

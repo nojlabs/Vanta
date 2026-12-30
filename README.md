@@ -16,6 +16,10 @@ If Strata can't run on your PC, the installer says so and stops. There's no othe
 
 A Mac can't be the main computer.
 
+## Updates
+
+Vanta looks once a day for a newer version here on GitHub and asks before it installs one. It only uses files signed with Vanta's own key. You can turn that off in Settings.
+
 ## The chat model
 
 The main one is an uncensored Qwen4 35B, made by [SC117](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF) or, for cards with 24 GB, [Abiray](https://huggingface.co/Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF). It refuses much less than the normal one. It can be wrong and it has no filter, so judge its answers yourself and don't put it in front of children.

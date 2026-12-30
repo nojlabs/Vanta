@@ -14,6 +14,7 @@ import { pipeline } from "node:stream/promises";
 import { makeLock } from "./lock.mjs";
 import { makeBring } from "./bring.mjs";
 import { makeSmall } from "./small.mjs";
+import { makeUpdate } from "./update.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOME = os.homedir();
@@ -73,7 +74,7 @@ function putIn(id, folder) {
   if (JSON.stringify(inFolder) !== JSON.stringify(settings.inFolder || {})) { settings = { ...settings, inFolder }; saveSettings(); share(); }
 }
 /** The switches in Settings, and what they are until the person changes them. */
-const START = { autoName: true, followUps: true, queue: true, foldSteps: true, foldCode: true, sendKey: "enter", pasteFile: true, web: "auto", instructions: "" };
+const START = { updates: true, autoName: true, followUps: true, queue: true, foldSteps: true, foldCode: true, sendKey: "enter", pasteFile: true, web: "auto", instructions: "" };
 const CHOICES = { sendKey: ["enter", "cmd"], web: ["auto", "on", "off"] };
 const pref = (k) => settings[k] ?? START[k];
 /** Settings for one chat. Only what differs from the model's own is kept. */
@@ -915,6 +916,12 @@ const routes = {
   },
 };
 
+// ---------------------------------------------------------------- updates (update.mjs looks and downloads, start.mjs swaps the files)
+const update = makeUpdate({ root: path.join(HERE, ".."), data: DATA, port: PORT, on: () => pref("updates"), tell, log,
+  blocked: () => moving || starting || [...every].some((c) => c.busy || c.queue.length) || [...held.values()].some((q) => q.length) ? "Vanta is still working on something. Wait until it's done, then try again." : "",
+  leave: async () => { await inTime(Promise.all([...every].map(leave)), 10000); process.exit(0); } });
+process.on("disconnect", () => quit()); // start.mjs is gone, so its window was closed
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, ORIGIN);
   res.setHeader("X-Content-Type-Options", "nosniff"); res.setHeader("Referrer-Policy", "no-referrer");
@@ -940,7 +947,7 @@ const server = http.createServer(async (req, res) => {
     if (!lock.isOpen(me)) return json(res, { error: "Locked." }, 423);
     if (url.pathname !== "/media" && url.pathname !== "/api/stats") lock.used(me); // looking at the numbers doesn't keep a device unlocked
     if (url.pathname === "/events") {
-      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" }); res.write(": hi\n\n");
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" }); res.write(`: hi\n\ndata: ${JSON.stringify({ type: "version", version: update.version })}\n\n`);
       pages.set(res, me); tick(); checkPlaces(); const beat = setInterval(() => res.write(": .\n\n"), 25000);
       return res.on("close", () => { clearInterval(beat); pages.delete(res); });
     }
@@ -962,6 +969,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/video" && req.method === "POST") return json(res, { path: await saveVideo(decodeURIComponent(req.headers["x-name"] || ""), req) });
     if (url.pathname === "/api/hear" && req.method === "POST") return json(res, { text: await hear(await body(req, 8 * 1024 * 1024)) });
     if (url.pathname === "/api/photo" && req.method === "POST") return json(res, { path: await savePhoto(decodeURIComponent(req.headers["x-name"] || ""), await body(req, 60 * 1024 * 1024)) });
+    if (url.pathname === "/api/update") return json(res, await update.web(req, req.method === "POST" ? JSON.parse((await body(req, 65536)).toString() || "{}") : null));
     const run = routes[`${req.method} ${url.pathname}`];
     if (!run) return json(res, { error: "Not found." }, 404);
     if (moving && !/^\/api\/(pi|stop|answer|stats)$/.test(url.pathname)) await moving; // the engine is stopping or starting
@@ -978,4 +986,4 @@ function quit() {
 process.on("SIGTERM", quit); process.on("SIGINT", quit);
 server.on("error", (e) => { log(e.code === "EADDRINUSE" ? `Port ${PORT} is already used.` : e.message); process.exit(1); });
 server.requestTimeout = 60 * 60000; // a long video over a phone connection takes more than the usual five minutes
-server.listen(PORT, "127.0.0.1", () => { log(`Vanta is on at ${ORIGIN}`); const code = path.join(DATA, "setup.key.txt"); if (process.stdout.isTTY && fs.existsSync(code)) console.log(`\n  Setup code for your first device: ${fs.readFileSync(code, "utf8")}\n`); warm().ready.catch((e) => log(e.message)); });
+server.listen(PORT, "127.0.0.1", () => { log(`Vanta is on at ${ORIGIN}`); const code = path.join(DATA, "setup.key.txt"); if (process.stdout.isTTY && fs.existsSync(code)) console.log(`\n  Setup code for your first device: ${fs.readFileSync(code, "utf8")}\n`); warm().ready.then(() => process.send?.({ vanta: "ready" }), (e) => { log(e.message); process.send?.({ vanta: "no" }); }); });

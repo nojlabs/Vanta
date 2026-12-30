@@ -21,9 +21,8 @@ set "ENGINE="
 if exist "local\engine-port.txt" set /p ENGINE=<"local\engine-port.txt"
 if defined ENGINE if exist "parts\llama-swap\llama-swap.exe" start "" /b "parts\llama-swap\llama-swap.exe" -config "local\engine.yaml" -listen 127.0.0.1:%ENGINE% > "local\engine.log" 2>&1
 if /i "%~1"=="quiet" (
-  "%NODE%" app/server.mjs >> local\app.log 2>&1
-  exit /b
+  "%NODE%" app/start.mjs >> local\app.log 2>&1 & exit /b
 )
 start "" /b powershell -NoProfile -Command "Start-Sleep 2; Start-Process 'http://localhost:%PORT%'"
-"%NODE%" app/server.mjs
-pause
+rem An update can replace this file while it runs, so nothing may come after this line.
+"%NODE%" app/start.mjs & pause & exit /b

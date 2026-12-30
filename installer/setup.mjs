@@ -92,6 +92,7 @@ const load = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } cat
 function copyApp(to) {
   if (path.resolve(to).toLowerCase() === ROOT.toLowerCase()) return;
   for (const n of ['app', 'engine', 'tools', 'installer', 'docs']) { if (!fs.existsSync(path.join(ROOT, n))) continue; fs.rmSync(path.join(to, n), { recursive: true, force: true }); fs.cpSync(path.join(ROOT, n), path.join(to, n), { recursive: true }); }
+  fs.rmSync(path.join(to, 'local', 'update'), { recursive: true, force: true }); // the version kept from before no longer fits these files
   for (const e of fs.readdirSync(ROOT, { withFileTypes: true })) if (e.isFile() && !e.name.startsWith('.')) fs.copyFileSync(path.join(ROOT, e.name), path.join(to, e.name));
 }
 /** Only this Windows account, the system and administrators may open the personal folder. */

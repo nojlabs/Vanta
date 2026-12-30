@@ -40,7 +40,8 @@ To undo it, open PowerShell in Vanta's folder and run:
 
 ## Good to know
 
-- **Updating:** download the new ZIP and run its installer with the same folder. Your chats, settings and model stay.
+- **Updating:** once a day Vanta asks its GitHub page whether there's a newer version. If there is, **Update available** shows in the sidebar. Open Vanta on the PC, press it, then press **Update**. Your chats, settings and model stay. If the new version doesn't start, Vanta puts the old one back by itself. You can turn the daily look off, or go back to the version before, in **Settings**, **Updates**.
+- **If it says an update needs the installer:** download the new ZIP and run its installer with the same folder. Your chats, settings and model stay then too. A Vanta without **Updates** in its Settings needs this once.
 - **Trying another model:** run the installer again and pick another one from the list. The earlier one stays in the `models` folder until you delete it.
 - **Your private things** are in the `local` folder inside Vanta's folder. Don't send that folder to anyone.
 - **Removing it:** if you connected devices, undo that first. Then close Vanta and delete its folder and the desktop shortcut. That also deletes your chats.

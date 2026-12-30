@@ -24,7 +24,7 @@ const thumb = (p) => el('img', { src: little(p, 480), alt: '', loading: 'lazy', 
 const isVideo = (p) => /\.(mp4|webm|mov)$/i.test(p), isSound = (p) => /\.(wav|mp3|flac)$/i.test(p);
 const S = { adding: [], chat: null, items: [], busy: false, status: null, model: null, models: [], settings: { models: {} }, photos: [], chats: [], fresh: new Set(), pc: 'checking', places: {}, awake: {}, waiting: 0, tokens: null, level: null, back: null, more: [], folder: null, pastes: [], queue: [], next: [], own: null, pi: true, gone: new Set(), speed: null, stats: null };
 /** The switches in Settings, and what they are until they're changed. Same list as in server.mjs. */
-const START_AT = { autoName: true, followUps: true, queue: true, foldSteps: true, foldCode: true, sendKey: 'enter', pasteFile: true, web: 'auto', instructions: '' };
+const START_AT = { updates: true, autoName: true, followUps: true, queue: true, foldSteps: true, foldCode: true, sendKey: 'enter', pasteFile: true, web: 'auto', instructions: '' };
 const pref = (k) => S.settings[k] ?? START_AT[k];
 /** This chat's own settings. A new chat keeps them here until its first message is sent. */
 const own = () => (S.chat ? S.settings.chats?.[S.chat] : S.own) || {};
@@ -855,7 +855,7 @@ function settings() {
     el('div.tabs', {}, ...S.models.map((x) => el('button.q', { 'aria-pressed': String(x.id === m.id), onclick: () => { opt.id = x.id; settings(); } }, short(x)[1]))),
     el('div.line2.tall', {}, el('span', {}, 'Instructions', el('small', {}, `Only ${short(m)[1]} follows these`)), say)];
   if (m.levels.length > 1) { const s = el('select.field', { 'aria-label': 'Thinking', onchange: () => { if (s.value) v.thinking = s.value; else delete v.thinking; keep(); } }, el('option', { value: '' }, 'Default'), ...m.levels.map((l) => el('option', { value: l }, LEVEL[l]))); s.value = v.thinking || ''; kids.push(line('Thinking', 'More is slower, but better on hard questions', s)); }
-  kids.push(group('Files', 'Vanta can already use the files on the PC it runs on'), placeLine('mac'), group('Devices', 'Who can open Vanta'), el('div', { id: 'devices' }));
+  kids.push(...updateLines(group, line, flip), group('Files', 'Vanta can already use the files on the PC it runs on'), placeLine('mac'), group('Devices', 'Who can open Vanta'), el('div', { id: 'devices' }));
   const top = $('opt').scrollTop, side = $('jump')?.scrollLeft || 0, had = box.contains(document.activeElement) && document.activeElement.getAttribute('aria-label'), who = [...($('devices')?.childNodes || [])], parts = [];
   for (const k of kids.filter(Boolean)) if (k.matches('.grp')) parts.push(el('section', { 'data-name': k.dataset.name }, k, el('div.sheet'))); else parts.at(-1).lastChild.append(k);
   box.replaceChildren(el('nav', { id: 'jump', 'aria-label': 'Settings sections' }, ...parts.map((x) => el('button.q', { onclick: () => { opt.jumped = Date.now(); x.scrollIntoView(); here(x.dataset.name); } }, x.dataset.name))), ...parts);
@@ -869,9 +869,50 @@ function here(name) {
 }
 $('opt').addEventListener('scroll', () => { if (Date.now() - (opt.jumped || 0) > 300) here(); }, { passive: true });
 
+// ---------------------------------------------------------------- new versions of Vanta
+let up = null, runs = null; // up: what the PC knows about updates. runs: the version this page came from
+async function lookUpdate() {
+  try { up = await api('update'); } catch { return; }
+  const n = up.next, bad = up.last && !up.last.ok && up.last.to === n?.version; $('newer').hidden = !up.able || !n || up.quiet || bad; if (!$('opt').hidden) settings();
+  if (!$('ext').hidden && $('extName').textContent === 'Update Vanta' && !$('swap')) n ? updateSheet() : page('talk');
+}
+$('newer').onclick = () => updateSheet();
+const updateDo = async (b) => { up = await api('update', b); };
+function swapping(t) { $('swap')?.remove(); document.body.append(el('div', { id: 'swap', role: 'status' }, el('b', {}, t), el('span', {}, 'This usually takes less than a minute. The page comes back by itself.'))); }
+async function changeVersion(b) {
+  const draft = $('text').value; await updateDo(b); try { sessionStorage.updating = JSON.stringify({ from: runs, draft }); } catch {}
+  swapping(b.do === 'back' ? 'Going back to ' + up.before : 'Updating Vanta');
+}
+/** The PC says which version it is each time this page connects. After a change this page is from the old one, so it loads again. */
+function sameVersion(v) {
+  if (runs === null) runs = v; let was = null; try { was = JSON.parse(sessionStorage.updating || 'null'); } catch {}
+  if (v !== runs) { if (was || !$('text').value.trim() && !S.photos.length && !S.pastes.length) return location.reload(); return toast('Vanta was updated. Load this page again when you’re ready.', { name: 'Load it', go: () => location.reload() }); }
+  if (!was) return lookUpdate();
+  try { delete sessionStorage.updating; } catch {} $('swap')?.remove(); if (was.draft && !$('text').value) { $('text').value = was.draft; size(); frame_state(); }
+  lookUpdate().then(() => toast(v === was.from ? 'The update didn’t work, so Vanta went back to ' + v + '. Your chats and settings are fine.' : 'Vanta is now ' + v + '.'));
+}
+function updateSheet() {
+  const n = up?.next; if (!n) return; const bad = up.last && !up.last.ok && up.last.to === n.version, link = up.page && el('a', { href: up.page, target: '_blank', rel: 'noreferrer' }, 'Vanta’s page');
+  const go = el('button.main', {}, bad ? 'Try again' : 'Update'); go.onclick = async () => { go.disabled = true; go.textContent = 'Downloading'; try { await changeVersion({ do: 'go', version: n.version }); } catch (e) { toast(e.message); go.disabled = false; go.textContent = 'Update'; } };
+  const later = el('button.q', { onclick: () => { if (up.here) updateDo({ do: 'skip', version: n.version }).catch(() => {}); page('talk'); } }, up.here ? 'Skip this version' : 'Close');
+  sheet('Update Vanta', el('p.lead', {}, `Vanta ${n.version} is ready. You have ${up.version}.`), n.notes.length && el('ul.news', {}, ...n.notes.map((t) => el('li', {}, t))),
+    bad && el('p.lead', {}, 'Last time it didn’t work, so Vanta went back to ' + up.version + '. ' + (up.last.why || '')),
+    el('p.lead', {}, ...(n.byHand ? ['This one also changes the bigger parts, so it needs the installer. Download it from ', link || 'Vanta’s page', ', and pick the same folder. Your chats, settings and model stay.'] : !up.here ? ['To install it, open Vanta on the PC itself.'] : [`It downloads ${n.size > 1e6 ? (n.size / 1e6).toFixed(1) + ' MB' : Math.ceil(n.size / 1e3) + ' KB'} and starts Vanta again. Your chats, settings and model stay. If it doesn’t work, Vanta goes back to ${up.version} by itself.`])),
+    el('div.go', {}, up.here && !n.byHand && go, later));
+}
+function updateLines(group, line, flip) {
+  if (!up?.version) return []; const n = up.next, when = up.checked ? 'Looked ' + new Date(up.checked).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Not looked yet';
+  const look = el('button.q', {}, 'Look now'); look.onclick = doing(look, async () => { await updateDo({ do: 'check' }); toast(up.trouble || (up.next ? 'Vanta ' + up.next.version + ' is ready.' : 'You have the newest version.')); settings(); });
+  return [group('Updates', up.able ? null : 'This copy doesn’t update itself'), line('Vanta ' + up.version, n ? 'Vanta ' + n.version + ' is ready' : up.trouble || (up.checked ? 'The newest version. ' : '') + when, up.able && n ? el('button.q', { onclick: updateSheet }, 'See it') : up.able && up.here ? look : null),
+    up.able ? flip('updates', 'Look for updates', 'Once a day your PC asks GitHub for the newest version. Nothing about you is sent, and nothing is installed until you say so') : null,
+    up.able && up.before && up.here ? line('Go back to ' + up.before, 'If the new version gives you trouble', sureButton('Go back', () => changeVersion({ do: 'back' }))) : null].filter(Boolean);
+}
+
 // ---------------------------------------------------------------- live updates
 function live(e) {
   if (e.type === 'chats') return chats();
+  if (e.type === 'version') return sameVersion(e.version);
+  if (e.type === 'update') return lookUpdate();
   if (e.type === 'gone') { marked?.delete(e.id); if (e.id === S.chat) { if ($('talk').hidden) { S.chat = null; S.items = []; history(null); redraw(); } else { const open_ = !document.body.classList.contains('shut'); fresh(); if (open_) document.body.classList.remove('shut'); } } return; }
   if (e.type === 'pc') return pc(e.state);
   if (e.type === 'later') { S.later = e.left; pill(); if (!$('ext').hidden && $('extName').textContent === 'Overnight queue') night(); return; }
