@@ -1,6 +1,6 @@
 # Vanta for Mac (test version)
 
-> **On a Windows PC?** Go to [Vanta for Windows](https://github.com/nojlabs/vanta) instead.
+> **On a Windows PC?** Go to [Vanta for Windows](https://github.com/NojLabs/vanta) instead.
 
 A private AI chat app that runs on your own Mac. Your chats stay there.
 
@@ -23,7 +23,7 @@ If Strata can't run on your Mac, the installer says so and stops. There's no oth
 2. Paste this line and press Return:
 
    ```bash
-   bash -c "$(curl -fsSL https://raw.githubusercontent.com/nojlabs/vanta/mac/installer/mac/install.sh)"
+   bash -c "$(curl -fsSL https://raw.githubusercontent.com/NojLabs/vanta/mac/installer/mac/install.sh)"
    ```
 
 3. Click **Go on**. The installer opens in your browser.

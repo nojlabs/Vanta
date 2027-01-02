@@ -32,7 +32,7 @@ main() {
     else osascript -e 'on run a' -e 'display dialog (item 1 of a) with title "Install Vanta" buttons {"Cancel", "Go on"} default button 2 cancel button 1' -e 'end run' "$ask" >/dev/null 2>&1 || { echo "Nothing was downloaded."; return 0; }; fi
   fi
   if [ -z "$root" ]; then
-    mkdir "$tmp/vanta"; curl -fL --proto '=https' --progress-bar -o "$tmp/vanta.tar.gz" https://codeload.github.com/nojlabs/vanta/tar.gz/refs/heads/mac && tar -xzf "$tmp/vanta.tar.gz" -C "$tmp/vanta" --strip-components 1 || stop "Vanta didn't arrive. Check your internet and start this again."
+    mkdir "$tmp/vanta"; curl -fL --proto '=https' --progress-bar -o "$tmp/vanta.tar.gz" https://codeload.github.com/NojLabs/vanta/tar.gz/refs/heads/mac && tar -xzf "$tmp/vanta.tar.gz" -C "$tmp/vanta" --strip-components 1 || stop "Vanta didn't arrive. Check your internet and start this again."
     root="$tmp/vanta"; [ -f "$root/installer/mac.mjs" ] || stop "The download has no Mac version in it."; find_node
   fi
   if [ -z "$node" ]; then
