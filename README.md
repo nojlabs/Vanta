@@ -8,7 +8,7 @@ A private AI chat app that runs on your own computer. Your chats stay there.
 |---|---|---|
 | **You need** | NVIDIA RTX card (20 series or newer), 16 GB of memory | M1 or newer, macOS 15 or newer, 32 GB of memory |
 | **Status** | First version | Test version |
-| **Get it** | **[Download for Windows](https://github.com/nojlabs/vanta/archive/refs/heads/main.zip)**, then do step 2 below | **[Go to the Mac page](https://github.com/nojlabs/vanta/tree/mac#readme)** and follow it instead |
+| **Get it** | **[Download for Windows](https://github.com/NojLabs/vanta/archive/refs/heads/main.zip)**, then do step 2 below | **[Go to the Mac page](https://github.com/NojLabs/vanta/tree/mac#readme)** and follow it instead |
 
 You can open Vanta from your phone, iPad and other computers later. They don't need any of this.
 
